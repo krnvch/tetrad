@@ -513,6 +513,20 @@ function feedback(ok, text, ...extra) { return banner(ok ? 'good' : 'bad', ok ? 
 // Neutral banner for a solution that was shown on request.
 function solution(text, ...extra) { return banner('info', 'arrow', text, extra); }
 
+// A wrong answer is not the end: what is right stays, the rest can be done again. The answer is shown only on request.
+// Goes to the dock in place of «Дальше».
+function fixRow(fix, reveal) {
+  // «Исправить» stands where «Проверить» was: the second touch of a trembling finger must not skip the marks.
+  const born = performance.now();
+  return el('div', { class: 'row fix' },
+    el('button', { class: 'btn', onclick: reveal }, 'Показать ответ'),
+    el('button', { class: 'btn primary', onclick: () => { if (performance.now() - born > 400) fix(); } }, 'Исправить'));
+}
+const MISS = 'Не совсем. Есть ошибки.';
+// For a search of all that fit: how many are not found yet, how many do not belong.
+function missTail(missed, extra) { return [missed ? 'Не найдено: ' + missed + '.' : '', extra ? 'Лишних: ' + extra + '.' : ''].filter(Boolean).join(' '); }
+const AGAIN = 'Не совсем. Ещё раз?';
+
 // One quiet line of help; nothing when there is nothing to say.
 function hintLine(text) { return text ? el('p', { class: 'hint' }, text) : null; }
 
@@ -531,16 +545,17 @@ function quiz(ctx, items, opts) {
   function next() {
     if (n >= items.length) return ctx.finish();
     const it = items[n];
-    let chosen = null;
+    let chosen = null, tried = [], solved = false, just = false;   // tried: wrong answers, the others can still be chosen
     let gone = [];   // options crossed out by a hint
     let hinted = false, hops = null, peek = false, more = false;
     draw();
 
     function hint() {
+      just = false;   // the message about the last try gives way to the hint
       // The second press plays the same hint again.
       if (!hinted) {
         hinted = true;
-        gone = sample(it.options.filter((o) => o !== it.right), it.options.length - 2);
+        gone = sample(it.options.filter((o) => o !== it.right && !tried.includes(o)), it.options.length - 2 - tried.length);
         if (it.hops) hops = hopLine(it.seq.concat('?'), it.hops);
         draw();
       } else if (it.more && !more) { more = true; draw(); }   // the second press says the rule
@@ -549,7 +564,9 @@ function quiz(ctx, items, opts) {
     }
 
     function draw() {
-      const answered = chosen !== null;
+      const left = it.options.filter((o) => !tried.includes(o) && !gone.includes(o));
+      // With one answer left there is nothing to choose from: the right one is shown.
+      const answered = solved || chosen === it.right || (tried.length > 0 && left.length < 2), miss = !answered && tried.length > 0;
       const canHint = opts.help && !answered && (!hinted || hops || it.demo || (it.more && !more));
       const ok = chosen === it.right;
       let prompt = typeof it.prompt === 'function' ? it.prompt(hinted) : it.prompt;
@@ -568,16 +585,18 @@ function quiz(ctx, items, opts) {
         typeof prompt === 'string' ? el('p', { class: 'quote' }, prompt) : prompt,
         it.clue ? el('p', { class: 'hint' }, it.clue) : null,
         opts.text && peek ? el('p', { class: 'text' }, opts.text) : null,
-        opts.text && !answered ? el('button', { class: 'link peek', onclick: () => { peek = !peek; draw(); } }, peek ? 'Закрыть текст' : 'Открыть текст') : null,
-        answered ? null : hinted ? clueBox((more && it.more) || it.tip || opts.tip || 'Два неверных ответа убраны.') : hintLine(n === 0 && opts.hint),
+        opts.text && !answered ? el('button', { class: 'link peek', onclick: () => { peek = !peek; just = false; draw(); } }, peek ? 'Закрыть текст' : 'Открыть текст') : null,
+        answered ? null : hinted ? clueBox((more && it.more) || it.tip || opts.tip || 'Два неверных ответа убраны.') : hintLine(n === 0 && !tried.length && opts.hint),
         el('div', { class: 'choices' + (opts.grid ? ' two' : '') }, it.options.map((o) => el('button', {
-          class: 'btn' + (answered && o === it.right ? ' right' : '') + (answered && o === chosen && !ok ? ' wrong' : '') + (!answered && gone.includes(o) ? ' gone' : ''),
-          disabled: (answered && o !== it.right && o !== chosen) || (!answered && gone.includes(o)),
-          onclick: answered ? null : () => { chosen = o; draw(); },
+          class: 'btn' + (answered && o === it.right ? ' right' : '') + (tried.includes(o) ? ' wrong' : '') + (!answered && gone.includes(o) ? ' gone' : ''),
+          disabled: tried.includes(o) || (answered ? o !== it.right : gone.includes(o)),
+          onclick: answered ? null : () => { chosen = o; just = o !== it.right; if (just) tried.push(o); draw(); },
         }, o))),
-        answered ? feedback(ok, ok ? 'Верно.' : 'Не совсем. Верно: ' + String(it.right).replace(/[.!?…]+$/, '') + '.', it.note) : null,
+        answered ? (solved ? solution : (t, w) => feedback(ok, t, w))(ok ? 'Верно.' : (solved ? 'Верно: ' : 'Не совсем. Верно: ') + String(it.right).replace(/[.!?…]+$/, '') + '.', it.note)
+          : miss && just ? feedback(false, 'Не совсем. Выберите ещё.') : null,
         el('div', { class: 'spacer' }),
-        answered ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше') : null,
+        answered ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
+          : miss ? el('button', { class: 'btn low', onclick: () => { solved = true; draw(); } }, 'Показать ответ') : null,
       );
     }
   }
@@ -609,6 +628,8 @@ function numeric(ctx, items, opts) {
     draw();
 
     function draw() {
+      const miss = checked && !ok && !solved;
+      const reveal = () => { solved = true; checked = true; value = String(it.answer); draw(); };
       show(
         ctx.head(opts.instruction, checked ? null : {
           hint: it.tip ? () => {
@@ -617,22 +638,22 @@ function numeric(ctx, items, opts) {
             clue.play();
             if (it.demo) it.demo(app);
           } : null,
-          solve: () => { solved = true; checked = true; value = String(it.answer); draw(); },
+          solve: reveal,
         }),
         counter(n + (opts.from || 0), opts.total || items.length, opts.word),
         typeof it.prompt === 'string' ? el('p', { class: opts.big ? 'sum' : 'quote' }, it.prompt)
-          : typeof it.prompt === 'function' ? it.prompt({ hinted: !!clue, checked }) : it.prompt,
+          : typeof it.prompt === 'function' ? it.prompt({ hinted: !!clue, checked: checked && !miss }) : it.prompt,
         el('div', { class: 'answerbox' + (checked ? (solved ? '' : ok ? ' ok' : ' bad') : ' active'), 'aria-live': 'polite' }, it.unit || '', value, checked ? null : caret()),
         checked
           ? [solved
             ? solution('Решение: ' + (it.unit || '') + it.answer + '.', it.why)
-            : feedback(ok, ok ? 'Верно.' : 'Не совсем. Верный ответ: ' + (it.unit || '') + it.answer + '.', it.why)]
+            : ok ? feedback(true, 'Верно.', it.why) : feedback(false, AGAIN)]
           : [
             clue,
             numpad((d) => { if (value.length < 4) value += d; draw(); }, () => { value = value.slice(0, -1); draw(); }),
           ],
         el('div', { class: 'spacer' }),
-        checked
+        miss ? fixRow(() => { checked = false; value = ''; draw(); }, reveal) : checked
           ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
           : el('button', {
             class: 'btn primary',
@@ -640,7 +661,7 @@ function numeric(ctx, items, opts) {
             onclick: () => { ok = Number(value) === it.answer; checked = true; draw(); },
           }, 'Проверить'),
       );
-      if (checked && it.reveal) it.reveal(app);
+      if (checked && !miss && it.reveal) it.reveal(app);
     }
   }
 }
@@ -669,13 +690,15 @@ function slotFill(ctx, items, opts) {
 
     function draw() {
       let g = -1;
-      const full = fills.every(Boolean);
+      const full = fills.every(Boolean), miss = checked && !ok && !solved;
+      const wrong = (k) => !ok && !(it.fills && fills[k] === it.fills[k]);
+      const reveal = () => { fills = it.fills.slice(); solved = true; checked = true; draw(); };
       const row = it.parts.map((p) => {
         if (p !== null) return el('span', {}, p);
         g++;
         const k = g;
         return el('button', {
-          class: 'slot' + (fills[k] ? ' filled' : '') + (checked && !solved ? (ok ? ' ok' : ' bad') : '') + (!checked && !fills[k] && active === k ? ' active' : ''),
+          class: 'slot' + (fills[k] ? ' filled' : '') + (checked && !solved ? (wrong(k) ? ' bad' : ' ok') : '') + (!checked && !fills[k] && active === k ? ' active' : ''),
           'aria-label': 'Место ' + (k + 1),
           disabled: checked,
           onclick: () => { fills[k] = null; active = k; draw(); },
@@ -697,7 +720,7 @@ function slotFill(ctx, items, opts) {
             const node = app.querySelectorAll('.pad .btn')[at];
             if (node) { Motion.press(node); Motion.fly({ r: node.getBoundingClientRect() }, app.querySelectorAll('.task .slot')[k], 160); }
           },
-          solve: () => { fills = it.fills.slice(); solved = true; checked = true; draw(); },
+          solve: reveal,
         }),
         counter(n, items.length, opts.word),
         it.clue ? el('p', { class: 'hint' }, it.clue) : null,
@@ -705,13 +728,13 @@ function slotFill(ctx, items, opts) {
         checked
           ? [solved
             ? solution('Решение:', el('p', { class: 'answer' }, it.solution), it.why)
-            : feedback(ok, ok ? 'Верно.' : 'Не совсем. Верно так:', ok ? null : el('p', { class: 'answer' }, it.solution), it.why)]
+            : ok ? feedback(true, 'Верно.', it.why) : feedback(false, MISS)]
           : [
             fixed ? clueBox('Здесь была ошибка. Теперь верно.') : hintLine((full || n === 0) && hintText),
             el('div', { class: 'pad n' + Math.min(it.options.length, 6) }, it.options.map((o) => el('button', { class: 'btn', onclick: () => put(o) }, o))),
           ],
         el('div', { class: 'spacer' }),
-        checked
+        miss ? fixRow(() => { checked = false; fills = fills.map((v, k) => (wrong(k) ? null : v)); active = fills.indexOf(null); draw(); }, reveal) : checked
           ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
           : el('button', {
             class: 'btn primary',
@@ -751,7 +774,7 @@ function assemble(ctx, items, opts) {
 
     function draw() {
       const full = !put.includes(null);
-      const at = put.indexOf(null);
+      const at = put.indexOf(null), miss = checked && !ok && !solved;
       const done = checked && solved ? it.words : put.map((b) => (b === null ? '' : bank[b]));
       show(
         ctx.head(opts.instruction, checked ? null : {
@@ -767,7 +790,7 @@ function assemble(ctx, items, opts) {
           onclick: () => { put[k] = null; draw(); },
         }, w || (!checked && k === at ? caret() : '')))),
         checked
-          ? (solved ? solution('Решение показано.', it.note) : feedback(ok, ok ? 'Верно.' : 'Не совсем. Верно: ' + it.full + '.', it.note))
+          ? (solved ? solution('Решение показано.', it.note) : ok ? feedback(true, 'Верно.', it.note) : feedback(false, MISS))
           : [
             hintLine(full ? 'Чтобы убрать слово, нажмите на него.' : n === 0 && 'Нажимайте на слова по порядку.'),
             el('div', { class: 'bank' + (bank.length > 4 ? ' tight' : '') }, bank.map((w, b) => el('button', {
@@ -777,7 +800,7 @@ function assemble(ctx, items, opts) {
             wipeButton(() => { put = put.map(() => null); draw(); }, put.every((b) => b === null)),
           ],
         el('div', { class: 'spacer' }),
-        checked
+        miss ? fixRow(() => { checked = false; put = put.map((b, i) => (bank[b] === it.words[i] ? b : null)); draw(); }, () => { solved = true; draw(); }) : checked
           ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
           : el('button', {
             class: 'btn primary', disabled: !full,

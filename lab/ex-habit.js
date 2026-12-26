@@ -56,31 +56,31 @@ register({
       function hint() {
         let k = 0;
         while (put[k] === k) k++;
-        put = put.slice(0, k).concat(k);
+        put = putNext(keepRight(put, [0, 1, 2, 3, 4]), k);
         draw();
         Motion.swell(app.querySelectorAll('.lifes .cell')[places.indexOf(k)], 60);
       }
       function draw() {
-        const full = put.length === 5, ok = full && put.every((p, i) => p === i);
+        const full = put.length === 5 && !put.includes(null), ok = full && put.every((p, i) => p === i), miss = checked && !ok && !solved, shown = checked && !miss;
         show(
-          ctx.head(checked ? 'Вот как в жизни.' : 'От маленького к большому, как в жизни.', checked ? null : { hint: ok ? null : hint, solve: () => { solved = checked = true; draw(); } }),
+          ctx.head(shown ? 'Вот как в жизни.' : 'От маленького к большому, как в жизни.', checked ? null : { hint: ok ? null : hint, solve: () => { solved = checked = true; draw(); } }),
           counter(n, total, 'Картинки'),
           // The answer is the same five things in their real order.
-          el('div', { class: 'lifes' + (checked ? ' real' : '') }, (checked ? [0, 1, 2, 3, 4] : places).map((p) => {
-            const at = checked ? p : put.indexOf(p), bad = checked && !solved && put[p] !== p;
+          el('div', { class: 'lifes' + (shown ? ' real' : '') }, (shown ? [0, 1, 2, 3, 4] : places).map((p) => {
+            const at = shown ? p : put.indexOf(p), bad = miss && at !== p;
             return el('button', {
               class: 'cell life' + (at !== -1 ? ' set' : '') + (checked && !solved ? (bad ? ' nope' : ' hit') : ''), disabled: checked,
-              onclick: () => { put = put.includes(p) ? put.filter((x) => x !== p) : put.concat(p); draw(); },
-            }, lifeCard(right[p], DRAWN[checked ? p : drawn[p]]), at === -1 ? null : el('span', { class: 'tick' }, at + 1));
+              onclick: () => { put = put.includes(p) ? takeOut(put, p) : putNext(put, p); draw(); },
+            }, lifeCard(right[p], DRAWN[shown ? p : drawn[p]]), at === -1 ? null : el('span', { class: 'tick' }, at + 1));
           })),
-          checked ? (solved ? solution('Показан верный порядок.') : feedback(ok, ok ? 'Верно.' : 'Не совсем. Показан верный порядок, ошибки выделены красным.'))
+          checked ? (solved ? solution('Показан верный порядок.') : feedback(ok, ok ? 'Верно.' : MISS))
             : hintLine(full ? 'Чтобы убрать номер, нажмите на картинку.' : n === 0 && !put.length && 'Начните с самого маленького в жизни.'),
           el('div', { class: 'spacer' }),
-          checked
+          miss ? fixRow(() => { checked = false; put = keepRight(put, [0, 1, 2, 3, 4]); draw(); }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', { class: 'btn primary', disabled: !full, onclick: () => { checked = true; draw(); } }, 'Проверить'),
         );
-        if (checked) app.querySelectorAll('.lifes .pic').forEach((p, i) => Motion.appear(p, 80 + i * 110, 0, 0));
+        if (shown) app.querySelectorAll('.lifes .pic').forEach((p, i) => Motion.appear(p, 80 + i * 110, 0, 0));
       }
     }
   },
@@ -172,22 +172,22 @@ register({
         if (k !== -1) Motion.lift([app.querySelectorAll('.orders .btn')[k]]);
       }
       function draw() {
-        const ok = list.every((p, i) => p.right === picked.has(i));
+        const ok = list.every((p, i) => p.right === picked.has(i)), miss = checked && !ok && !solved;
         show(
           ctx.head('В каких фразах убегает ' + c.who[0] + '?', checked ? null : { hint: ok ? null : hint, solve: () => { solved = checked = true; draw(); } }),
           counter(n, total, 'Фразы'),
           el('div', { class: 'orders' }, list.map((p, i) => {
-            const on = picked.has(i), marked = checked ? p.right : on;
-            const look = !checked ? '' : p.right ? (on || solved ? ' right' : ' missed') : on && !solved ? ' wrong' : '';
+            const on = picked.has(i), marked = checked && !miss ? p.right : on;
+            const look = !checked ? '' : p.right ? (on || solved ? ' right' : '') : on && !solved ? ' wrong' : '';
             return el('button', {
               class: 'btn step' + (marked ? ' set' : '') + look, disabled: checked, 'aria-pressed': String(on),
               onclick: () => { if (on) picked.delete(i); else picked.add(i); clue = null; draw(); },
             }, el('span', { class: 'num' }, marked ? glyph('check') : ''), el('span', {}, capital(p.text)));
           })),
-          checked ? (solved ? solution('Отмечены все нужные фразы.') : feedback(ok, ok ? 'Верно.' : 'Не совсем. Верные фразы отмечены галочкой.'))
+          checked ? (solved ? solution('Отмечены все нужные фразы.') : feedback(ok, ok ? 'Верно.' : 'Не совсем. ' + missTail(list.filter((p, i) => p.right && !picked.has(i)).length, [...picked].filter((i) => !list[i].right).length)))
             : clue || hintLine(n === 0 && !picked.size && 'Таких фраз может быть одна, две или три.'),
           el('div', { class: 'spacer' }),
-          checked
+          miss ? fixRow(() => { checked = false; [...picked].forEach((i) => { if (!list[i].right) picked.delete(i); }); draw(); }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', { class: 'btn primary', disabled: !picked.size, onclick: () => { checked = true; clue = null; draw(); } }, 'Проверить'),
         );

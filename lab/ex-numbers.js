@@ -511,8 +511,8 @@ register({
         const bad = checked && !solved && Number(typed[k]) !== full[k];
         return el('button', {
           class: 'cell' + (!checked && k === active ? ' active' : '') + (checked && !solved ? (bad ? ' nope' : ' hit') : ''), 'data-k': k, style: place, disabled: checked,
-          'aria-label': checked ? String(full[k]) : typed[k] || 'Пусто', onclick: () => { active = k; clue = null; draw(); },
-        }, checked ? full[k] : typed[k] || (k === active ? caret() : ''));
+          'aria-label': checked && (ok || solved) ? String(full[k]) : typed[k] || 'Пусто', onclick: () => { active = k; clue = null; draw(); },
+        }, checked && (ok || solved) ? full[k] : typed[k] || (k === active ? caret() : ''));
       }
       function marks(l) {
         const line = l.at * 2 + 1;
@@ -528,14 +528,15 @@ register({
           counter(n, total, 'Кроссворд'),
           el('div', { class: 'cross' }, cells.map(cell), lines.map(marks)),
           checked
-            ? (solved ? solution('Решение показано.') : feedback(ok, ok ? 'Верно. Все примеры сошлись.' : 'Не совсем. Верные числа показаны, ошибки выделены красным.'))
+            ? (solved ? solution('Решение показано.') : feedback(ok, ok ? 'Верно. Все примеры сошлись.' : MISS))
             : [
               clue || hintLine(n === 0 && !gone.some((k) => typed[k]) && 'Считайте слева направо и сверху вниз.'),
               numpad((d) => { if (typed[active].length < 2 && (typed[active] || d !== '0')) typed[active] += d; clue = null; draw(); },
                 () => { typed[active] = typed[active].slice(0, -1); draw(); }),
             ],
           el('div', { class: 'spacer' }),
-          checked ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
+          checked && !ok && !solved ? fixRow(() => { checked = false; gone.forEach((k) => { if (Number(typed[k]) !== full[k]) typed[k] = ''; }); toFree(); draw(); }, () => { solved = true; draw(); })
+            : checked ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : isFull ? el('button', { class: 'btn primary', onclick: () => { ok = gone.every((k) => Number(typed[k]) === full[k]); checked = true; clue = null; draw(); } }, 'Проверить')
               : el('button', { class: 'btn primary', disabled: !typed[active], onclick: () => { toFree(); clue = null; draw(); } }, 'Следующая клетка'),
         );

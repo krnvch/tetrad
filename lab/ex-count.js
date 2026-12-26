@@ -206,7 +206,7 @@ register({
           'data-k': key,
           disabled: checked,
           onclick: () => { active = key; typed[key] = ''; clue = null; draw(); },
-        }, checked ? truth[key] : typed[key] || (active === key ? caret() : ''));
+        }, checked && (ok || solved) ? truth[key] : typed[key] || (active === key ? caret() : ''));
       }
 
       function draw() {
@@ -232,8 +232,8 @@ register({
           el('div', { class: 'pyramid' + (size > 3 ? ' four' : '') },
             rows.map((row, y) => el('div', { class: 'prow' }, row.map((_, i) => cell(y + '.' + i)))).reverse()),
           checked
-            ? (solved ? solution : (t, w) => feedback(ok, t, w))(solved ? 'Решение:' : ok ? 'Верно.' : 'Не совсем. Верные числа показаны, ошибки выделены красным.',
-              size > 3 ? 'Считайте снизу вверх. Начало: ' + from('0.1')[2] + ' = ' + truth['0.1'] + '.' : steps.map((k) => from(k)[2] + ' = ' + truth[k] + '.').join(' '))
+            ? (ok || solved ? (solved ? solution : (t, w) => feedback(true, t, w))(solved ? 'Решение:' : 'Верно.',
+              size > 3 ? 'Считайте снизу вверх. Начало: ' + from('0.1')[2] + ' = ' + truth['0.1'] + '.' : steps.map((k) => from(k)[2] + ' = ' + truth[k] + '.').join(' ')) : feedback(false, MISS))
             : [
               clue,
               numpad(
@@ -245,7 +245,7 @@ register({
               ),
             ],
           el('div', { class: 'spacer' }),
-          checked
+          checked && !ok && !solved ? fixRow(() => { checked = false; steps.forEach((k) => { if (Number(typed[k]) !== truth[k]) typed[k] = ''; }); toFree(); draw(); }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : !full
               ? el('button', { class: 'btn primary', disabled: !typed[active], onclick: () => { toFree(); draw(); } }, 'Следующая клетка')

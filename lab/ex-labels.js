@@ -93,24 +93,23 @@ register({
         Motion.lift([app.querySelectorAll('.labels .cell')[k]]);
       }
       function draw() {
-        const missed = cards.filter((c, i) => c.target && !picked.has(i)).length, extra = [...picked].filter((i) => !cards[i].target).length, ok = !missed && !extra;
-        const tail = [missed ? 'Пропущено: ' + missed + '.' : '', extra ? 'Лишних: ' + extra + '.' : ''].filter(Boolean).join(' ');
+        const missed = cards.filter((c, i) => c.target && !picked.has(i)).length, extra = [...picked].filter((i) => !cards[i].target).length, ok = !missed && !extra, miss = checked && !ok && !solved;
         show(
           ctx.head(r.flip ? 'Где подписано верно?' : 'Где подписано неверно?', checked ? null : { hint: ok ? null : hint, solve: () => { solved = checked = true; draw(); } }),
           counter(n, rounds.length, 'Поле'),
           el('div', { class: 'labels' }, cards.map((c, k) => {
             const on = picked.has(k);
-            const look = !checked ? (on ? ' picked' : '') : c.target ? (solved || on ? ' hit' : ' missed') : on && !solved ? ' nope' : '';
+            const look = !checked ? (on ? ' picked' : '') : c.target ? (solved || on ? ' hit' : '') : on && !solved ? ' nope' : '';
             return el('button', {
               class: 'cell' + look, disabled: checked, 'aria-label': c.say, 'aria-pressed': String(on),
               onclick: () => { if (on) picked.delete(k); else picked.add(k); clue = null; draw(); },
-            }, c.art, (checked ? look.trim() === 'hit' || look.trim() === 'missed' : on) ? el('span', { class: 'tick' }, glyph('check')) : null);
+            }, c.art, (checked && !miss ? look.trim() === 'hit' : on) ? el('span', { class: 'tick' }, glyph('check')) : null);
           })),
           checked
-            ? (solved ? solution('Отмечены все нужные карточки.') : feedback(ok, ok ? 'Верно. Все найдены.' : 'Не совсем. ' + tail))
+            ? (solved ? solution('Отмечены все нужные карточки.') : feedback(ok, ok ? 'Верно. Все найдены.' : 'Не совсем. ' + missTail(missed, extra)))
             : clue || hintLine(n === 0 && !picked.size && 'Нажмите на все такие карточки.'),
           el('div', { class: 'spacer' }),
-          checked
+          miss ? fixRow(() => { checked = false; clue = null; [...picked].forEach((i) => { if (!cards[i].target) picked.delete(i); }); draw(); }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', { class: 'btn primary', disabled: !picked.size, onclick: () => { checked = true; draw(); } }, 'Проверить'),
         );

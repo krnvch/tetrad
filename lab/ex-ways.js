@@ -352,14 +352,15 @@ register({
           el('div', { class: 'expr lost' + (state.level === 3 ? ' long' : '') }, number(0), el('span', {}, op), number(1), el('span', {}, '='), number(2)),
           checked
             ? (solved ? solution('Решение: ' + nums[0] + ' ' + op + ' ' + nums[1] + ' = ' + nums[2] + '.')
-              : feedback(ok, ok ? 'Верно.' : 'Не совсем. Верно: ' + nums[0] + ' ' + op + ' ' + nums[1] + ' = ' + nums[2] + '.'))
+              : feedback(ok, ok ? 'Верно.' : holes.length > 1 ? MISS : AGAIN))
             : [
               clue || hintLine(n === 0 && holes.length > 1 && 'Нажмите на пустое место, потом на цифру.'),
               numpad((d) => { put[active] = d; const free = put.indexOf(''); if (free !== -1) active = free; draw(); },
                 () => { if (!put[active]) active = Math.max(0, put.findIndex((v) => v !== '')); put[active] = ''; draw(); }),
             ],
           el('div', { class: 'spacer' }),
-          checked ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
+          checked && !ok && !solved ? fixRow(() => { checked = false; clue = null; put = put.map((v, i) => (v === right[i] ? v : '')); active = put.indexOf(''); draw(); }, () => { put = right.slice(); solved = true; draw(); })
+            : checked ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', { class: 'btn primary', disabled: !full, onclick: () => { checked = true; draw(); } }, 'Проверить'),
         );
       }

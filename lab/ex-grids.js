@@ -173,6 +173,12 @@ const ORDERS = [
   { name: 'Поездка', steps: ['Купить билет', 'Выйти на перрон', 'Сесть в поезд', 'Выйти на своей станции', 'Дойти до гостиницы', 'Лечь спать в номере'] },
 ];
 
+// Numbered places: a taken-out thing leaves its number free, the next one gets the first free number.
+function trimPlaces(put) { let n = put.length; while (n && put[n - 1] === null) n--; return put.slice(0, n); }
+function putNext(put, x) { const k = put.indexOf(null); return k === -1 ? put.concat(x) : put.map((v, i) => (i === k ? x : v)); }
+function takeOut(put, x) { return trimPlaces(put.map((v) => (v === x ? null : v))); }
+function keepRight(put, right) { return trimPlaces(put.map((v, i) => (v === right[i] ? v : null))); }
+
 register({
   id: 'order', domain: 'Логика', title: 'Расставьте по порядку', isNew: true,
   intro: 'Нажимайте на строки по порядку: что сначала, что потом.',
@@ -190,12 +196,12 @@ register({
       draw();
       function hint() {
         const k = right.findIndex((s, i) => put[i] !== s);
-        put = put.slice(0, k).concat(right[k]);
+        put = putNext(keepRight(put, right), right[k]);
         draw();
         Motion.swell([...app.querySelectorAll('.step')][rowsNow.indexOf(right[k])], 60);
       }
       function draw() {
-        const full = put.length === size, list = checked ? right : rowsNow;
+        const full = put.length === size && !put.includes(null), miss = checked && !ok && !solved, list = checked && !miss ? right : rowsNow;
         show(
           ctx.head('Что сначала, что потом?', checked ? null : {
             hint: put.length === size && put.join() === right.join() ? null : hint,
@@ -204,17 +210,17 @@ register({
           counter(n, sets.length, 'История'),
           el('p', { class: 'topic' }, set.name),
           el('div', { class: 'orders' }, list.map((s, i) => {
-            const at = checked ? i : put.indexOf(s), bad = checked && !solved && put[i] !== s;
+            const at = checked && !miss ? i : put.indexOf(s), bad = miss && right[at] !== s;
             return el('button', {
               class: 'btn step' + (at !== -1 ? ' set' : '') + (checked && !solved ? (bad ? ' wrong' : ' right') : ''), disabled: checked,
-              onclick: () => { put = at === -1 ? put.concat(s) : put.filter((x) => x !== s); draw(); },
+              onclick: () => { put = at === -1 ? putNext(put, s) : takeOut(put, s); draw(); },
             }, el('span', { class: 'num' }, at === -1 ? '' : at + 1), el('span', {}, s));
           })),
-          checked ? (solved ? solution('Вот верный порядок.') : feedback(ok, ok ? 'Верно.' : 'Не совсем. Показан верный порядок, ошибки выделены красным.'))
+          checked ? (solved ? solution('Вот верный порядок.') : feedback(ok, ok ? 'Верно.' : MISS))
             : hintLine(full ? 'Чтобы убрать номер, нажмите на строку.' : n === 0 && !put.length && 'Нажмите на то, что было сначала.'),
           checked || !put.length || full ? null : wipeButton(() => { put = []; draw(); }),
           el('div', { class: 'spacer' }),
-          checked
+          miss ? fixRow(() => { checked = false; put = keepRight(put, right); draw(); }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', { class: 'btn primary', disabled: !full, onclick: () => { ok = put.join() === right.join(); checked = true; draw(); } }, 'Проверить'),
         );

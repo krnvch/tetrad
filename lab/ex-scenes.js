@@ -23,10 +23,11 @@ register({
       const swapped = items.map((w) => (fresh && w === was ? fresh : w));
       let after = swapped;
       while (move && after.every((w, i) => w === swapped[i])) after = shuffle(swapped);
-      let phase = 'look', chosen = null;
+      let phase = 'look', chosen = null, tried = [];
       draw();
+      function choose(w) { chosen = w; if (w === (fresh || 'none')) phase = 'done'; else { tried.push(w); phase = 'miss'; } draw(); }
       function draw() {
-        const done = phase === 'done', ok = chosen === (fresh || 'none');
+        const done = phase === 'done', miss = phase === 'miss', ok = chosen === (fresh || 'none');
         const list = phase === 'look' ? items : after;
         show(
           ctx.head(phase === 'look' ? 'Запомните предметы.' : 'Что здесь новое?'),
@@ -34,17 +35,21 @@ register({
           el('div', { class: 'shelf' + (phase === 'look' ? ' look' : '') }, list.map((w) => (phase === 'look'
             ? el('div', { class: 'thing' }, thing(w), el('span', {}, w.t))
             : el('button', {
-              class: 'cell thing' + (done && w === fresh ? ' hit' : '') + (done && w === chosen && !ok ? ' nope' : ''), disabled: done,
-              onclick: () => { chosen = w; phase = 'done'; draw(); },
+              class: 'cell thing' + (done && w === fresh ? ' hit' : '') + (tried.includes(w) ? ' nope' : ''), disabled: done || tried.includes(w),
+              onclick: () => choose(w),
             }, thing(w), el('span', {}, w.t))))),
           phase === 'look' ? hintLine(n === 0 && 'Не спешите. Потом один предмет заменят другим.')
-            : done && !fresh ? feedback(ok, ok ? 'Верно.' : 'Не совсем.', 'Предметы те же, поменялись только места.')
-              : done ? feedback(ok, ok ? 'Верно.' : 'Не совсем. Новое — ' + fresh.t + '.', 'Раньше вместо этого было: ' + was.t + '.')
+            : miss ? feedback(false, chosen === 'none' ? 'Не совсем. Новое есть.' : 'Не совсем. Это уже было.')
+            : done && !fresh ? (ok ? feedback : (_, ...t) => solution(...t))(true, ok ? 'Верно.' : 'Ничего нового нет.', 'Предметы те же, поменялись только места.')
+              : done ? (ok ? feedback : (_, ...t) => solution(...t))(true, ok ? 'Верно.' : 'Новое — ' + fresh.t + '.', 'Раньше вместо этого было: ' + was.t + '.')
               : hintLine('Нажмите на новый предмет.' + (move ? ' Места тоже поменялись.' : '')),
           el('div', { class: 'spacer' }),
           phase === 'look' ? el('button', { class: 'btn primary', onclick: () => { phase = 'find'; draw(); } }, 'Готово')
             : done ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
-              : move ? el('button', { class: 'btn', onclick: () => { chosen = 'none'; phase = 'done'; draw(); } }, 'Ничего нового нет') : null,
+              : [
+                miss ? el('button', { class: 'btn low', onclick: () => { chosen = null; phase = 'done'; draw(); } }, 'Показать ответ') : null,
+                move && !tried.includes('none') ? el('button', { class: 'btn', onclick: () => choose('none') }, 'Ничего нового нет') : null,
+              ],
         );
       }
     }

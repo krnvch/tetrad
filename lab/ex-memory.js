@@ -269,7 +269,7 @@ register({
       // truth and marked: cell index -> kind (0 for a plain filled cell, 0 or 1 for symbols).
       const truth = new Map(spots.map((k, j) => [k, withMarks ? r.marks.findIndex((_, m) => j < r.marks.slice(0, m + 1).reduce((a, b) => a + b)) : 0]));
       const marked = new Map();
-      let phase = 'look', ok = false;
+      let phase = 'look', ok = false;   // look, mark, miss (some marks are wrong), done
       draw();
 
       function tap(k) {
@@ -297,6 +297,7 @@ register({
               onclick: () => tap(k),
             }, m === undefined ? '' : face(m));
           }
+          if (phase === 'miss') return el('div', { class: 'mcell' + (m === undefined ? '' : m === t ? (withMarks ? ' sym okcell' : ' on ok') : ' wrongcell') }, m === undefined ? '' : m === t || withMarks ? face(m) : '✕');
           if (t === undefined) return el('div', { class: 'mcell' + (m === undefined ? '' : ' wrongcell') }, m === undefined ? '' : '✕');
           if (m === t) return el('div', { class: 'mcell ' + (withMarks ? 'sym okcell' : 'on ok') }, face(t));
           return el('div', { class: 'mcell missed' + (withMarks ? ' sym' : '') }, withMarks ? face(t) : '•');
@@ -311,9 +312,7 @@ register({
         const lookHint = withMarks
           ? r.marks.map((m, i) => MARKS[i] + ' — ' + m).join(', ') + '. Не спешите.'
           : 'Закрашено клеток: ' + count + '. Не спешите.';
-        const doneText = ok ? 'Верно.'
-          : withMarks ? 'Не совсем. Красным показано, как было. Крестик — лишнее.'
-            : 'Не совсем. Точка — пропущенная клетка, крестик — лишняя.';
+        const wrong = () => [...marked.keys()].filter((k) => marked.get(k) !== truth.get(k));
         show(
           ctx.head(phase === 'look' ? lookText : markText),
           counter(n, rounds.length, 'Поле'),
@@ -321,13 +320,14 @@ register({
           phase === 'mark' && kinds > 2 ? el('div', { class: 'brushes' }, r.marks.map((_, i) => el('button', { class: 'btn' + (brush === i ? ' on' : ''), 'aria-pressed': String(brush === i), onclick: () => { brush = i; draw(); } }, MARKS[i]))) : null,
           phase === 'look' ? el('p', { class: 'hint' }, lookHint) : null,
           phase === 'mark' ? el('p', { class: 'hint' }, markHint) : null,
-          phase === 'done' ? feedback(ok, doneText) : null,
+          phase === 'miss' ? feedback(false, MISS) : phase === 'done' ? (ok ? feedback(true, 'Верно.') : solution(withMarks ? 'Красным показано, как было.' : 'Точкой отмечено то, что пропущено.')) : null,
           el('div', { class: 'spacer' }),
           phase === 'look' ? el('button', { class: 'btn primary', onclick: () => { phase = 'mark'; draw(); } }, 'Готово') : null,
           phase === 'mark' ? el('button', {
             class: 'btn primary', disabled: marked.size !== count,
-            onclick: () => { ok = [...truth].every(([k, t]) => marked.get(k) === t); phase = 'done'; draw(); },
+            onclick: () => { ok = [...truth].every(([k, t]) => marked.get(k) === t); phase = ok ? 'done' : 'miss'; draw(); },
           }, 'Проверить') : null,
+          phase === 'miss' ? fixRow(() => { wrong().forEach((k) => marked.delete(k)); phase = 'mark'; draw(); }, () => { wrong().forEach((k) => marked.delete(k)); phase = 'done'; draw(); }) : null,
           phase === 'done' ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше') : null,
         );
       }

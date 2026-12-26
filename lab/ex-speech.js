@@ -157,13 +157,21 @@ register({
             onclick: () => { picked.push(k); clue = null; draw(); },
           }, ch))),
           checked
-            ? (solved ? solution('Это слово: ' + target + '.') : feedback(ok, ok ? (word === target ? 'Верно.' : 'Верно. Есть и другое слово: ' + target + '.') : 'Не совсем. Это слово: ' + target + '.'))
+            ? (solved ? solution('Это слово: ' + target + '.') : feedback(ok, ok ? (word === target ? 'Верно.' : 'Верно. Есть и другое слово: ' + target + '.') : AGAIN))
             : [
               el('button', { class: 'btn', disabled: picked.length === 0, onclick: () => { picked.pop(); draw(); } }, 'Стереть'),
               hintLine(n === 0 && !full && 'Нажимайте на буквы по порядку.'),
             ],
           el('div', { class: 'spacer' }),
-          checked
+          checked && !ok && !solved ? fixRow(() => {
+            // The right beginning stays.
+            let k = 0;
+            while (word[k] === target[k]) k++;
+            picked = picked.slice(0, k);
+            clue = k ? 'Начало верное: ' + target.slice(0, k) + '.' : null;
+            checked = false;
+            draw();
+          }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', {
               class: 'btn primary', disabled: !full,

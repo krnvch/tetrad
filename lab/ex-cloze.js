@@ -50,7 +50,7 @@ register({
     }
     function draw() {
       let g = -1;
-      const full = !put.includes(null);
+      const full = !put.includes(null), miss = checked && !ok && !solved;
       show(
         ctx.head('Вставьте пропавшие слова.', checked ? null : {
           hint: right.every((w, i) => put[i] !== null && bank[put[i]] === w) ? null : hint,
@@ -59,7 +59,7 @@ register({
         el('p', { class: 'text gapped' }, parts.map((p) => {
           if (!p.v) return p;
           const k = ++g, bad = checked && !solved && bank[put[k]] !== p.v;
-          const word = checked ? p.v : put[k] === null ? '' : bank[put[k]];
+          const word = checked && !miss ? p.v : put[k] === null ? '' : bank[put[k]];
           return el('button', {
             class: 'slot wslot' + (word ? ' filled' : '') + (checked && !solved ? (bad ? ' bad' : ' ok') : '') + (!checked && put[k] === null && k === active ? ' active' : ''),
             'aria-label': word || 'Пропуск ' + (k + 1), disabled: checked,
@@ -67,10 +67,10 @@ register({
           }, word || (k === active ? caret() : ''));
         })),
         checked
-          ? (solved ? solution('Все слова на местах.') : feedback(ok, ok ? 'Верно.' : 'Не совсем. В красных местах показано, как было.'))
+          ? (solved ? solution('Все слова на местах.') : feedback(ok, ok ? 'Верно.' : MISS))
           : [full ? hintLine('Чтобы убрать слово, нажмите на него.') : null, el('div', { class: 'bank' + (bank.length > 6 ? ' tight' : '') }, bank.map((w, b) => el('button', { class: 'btn' + (put.includes(b) ? ' used' : ''), disabled: put.includes(b) || full, onclick: () => place(b) }, w)))],
         el('div', { class: 'spacer' }),
-        checked
+        miss ? fixRow(() => { checked = false; put = put.map((b, i) => (bank[b] === right[i] ? b : null)); active = put.indexOf(null); draw(); }, () => { solved = true; draw(); }) : checked
           ? el('button', { class: 'btn primary', onclick: () => ctx.finish() }, 'Дальше')
           : el('button', { class: 'btn primary', disabled: !full, onclick: () => { ok = right.every((w, i) => bank[put[i]] === w); checked = true; draw(); } }, 'Проверить'),
       );

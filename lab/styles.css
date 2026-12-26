@@ -132,6 +132,9 @@ button {
 .row { display: flex; flex-wrap: wrap; gap: 0.7rem; }
 .row .btn { flex: 1 1 8rem; min-width: 0; margin-top: 0; }
 .row + .hint { margin-top: 0.8rem; }
+.row.fix { flex-wrap: nowrap; }
+.btn.low { min-height: 3.2rem; padding-block: 0.3rem; font-size: var(--t2); }
+.row.fix .btn { flex: 1 1 0; padding-inline: 0.4rem; font-size: min(var(--t2), 5.2vw); white-space: nowrap; }
 
 .link {
   background: none;
