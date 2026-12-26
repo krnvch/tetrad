@@ -163,14 +163,13 @@ if (![1, 2, 3].includes(state.level)) state.level = 2;
 // Samples were rewritten: show each of them once more.
 if (state.samples !== 3) { state.samples = 3; state.seen = {}; }
 
-// lesson: which one is open, counted from zero through all issues. doneOn: the day it was finished, or null.
+// lesson: which one is open, counted from zero. doneOn: the day it was finished, or null.
 if (!Number.isInteger(state.lesson) || state.lesson < 0) state.lesson = 0;
 if (state.doneOn === undefined) state.doneOn = state.step >= lessonSize() ? 'before' : null;   // finished in an older build
 
 function plan() { return lessonPlan(state.lesson); }
 function lessonSize() { return plan().length; }
-function issueNo() { return Math.floor(state.lesson / IN_ISSUE) + 1; }
-function lessonNo() { return state.lesson % IN_ISSUE + 1; }
+function lessonNo() { return state.lesson + 1; }
 
 // A new day starts at four in the morning, so a late evening still counts as the same day.
 function today() {
@@ -193,7 +192,7 @@ document.addEventListener('visibilitychange', () => {
 /* ---------- screens ---------- */
 
 // Each level of the workbook has its own look, so it is clear where you are:
-// cover (issue and lesson), contents (list of exercises), page (one exercise).
+// cover (today's lesson), contents (list of exercises), page (one exercise).
 function setLevel(name) {
   const was = document.body.className;
   if (was !== 'level-' + name && (was === 'level-cover' || name === 'cover')) Motion.veil(was);
@@ -218,10 +217,10 @@ function lessonBar(step) {
     plan().map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null }, k < step ? glyph('check') : k === step ? 'Упражнение ' + (k + 1) : k + 1)));
 }
 
-// Issue progress on the cover: one segment per lesson.
-function issueBar(lessonsDone) {
-  return el('div', { class: 'lbar', role: 'img', 'aria-label': 'Уроков сделано: ' + lessonsDone + ' из ' + IN_ISSUE },
-    Array.from({ length: IN_ISSUE }, (_, k) => el('span', { class: k < lessonsDone ? 'done' : k === lessonsDone ? 'now' : null })));
+// The same on the cover: one segment per exercise of today's lesson.
+function coverBar(step) {
+  return el('div', { class: 'lbar', role: 'img', 'aria-label': 'Сделано упражнений: ' + step + ' из ' + lessonSize() },
+    plan().map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null })));
 }
 
 function home() {
@@ -236,9 +235,9 @@ function home() {
     el('button', { class: 'gear', 'aria-label': 'Настройки. Уровень ' + state.level, onclick: openSettings }, glyph('gear'), 'Уровень ' + state.level),
     el('div', { class: 'cover' },
       mascot(),
-      el('p', { class: 'issue' }, NAME + ' · выпуск ' + issueNo()),
-      el('h1', {}, 'Урок ' + lessonNo() + ' из ' + IN_ISSUE),
-      issueBar(lessonNo() - (state.doneOn === null ? 1 : 0)),
+      el('p', { class: 'kicker' }, NAME),
+      el('h1', {}, 'Урок ' + lessonNo()),
+      coverBar(done ? total : state.step),
       done
         ? el('p', {}, 'Урок на сегодня сделан. Следующий завтра.')
         : el('p', {}, started ? 'Сделано упражнений: ' + state.step + ' из ' + total + '.' : 'В уроке ' + COUNT_WORDS[total] + ' упражнений. Около\u00a015\u00a0минут.'),
@@ -380,10 +379,10 @@ function openHelp(ex, actions) {
 function lessonJump(changed) {
   const name = el('p', { class: 'jump-name', role: 'status' });
   const back = el('button', { class: 'btn', onclick: () => go(-1) }, 'Прошлый урок');
-  const paint = () => { name.textContent = 'Выпуск ' + issueNo() + ', урок ' + lessonNo(); back.disabled = state.lesson === 0; };
+  const paint = () => { name.textContent = 'Открыт урок ' + lessonNo(); back.disabled = state.lesson === 0; };
   const go = (d) => { openLesson(state.lesson + d); changed(); paint(); };
   paint();
-  return el('div', { class: 'jump' }, name, el('p', { class: 'hint' }, 'Только для опытов: урок начнётся сначала.'),
+  return el('div', { class: 'jump' }, name, el('p', { class: 'hint' }, 'Урок — это один день. Только для опытов.'),
     el('div', { class: 'jump-ways' }, back, el('button', { class: 'btn', onclick: () => go(1) }, 'Следующий урок')));
 }
 
@@ -478,9 +477,9 @@ function lessonDone() {
   show(
     el('div', { class: 'cover' },
       mascot(),
-      el('p', { class: 'issue' }, NAME + ' · выпуск ' + issueNo()),
+      el('p', { class: 'kicker' }, NAME),
       el('h1', {}, 'Урок ' + lessonNo() + ' сделан'),
-      issueBar(lessonNo()),
+      coverBar(lessonSize()),
       el('p', {}, 'Следующий урок завтра.'),
       el('div', { class: 'wavy' }),
       sections(),

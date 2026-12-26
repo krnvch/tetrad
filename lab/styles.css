@@ -408,7 +408,7 @@ body.level-cover::before {
 }
 body.level-cover { background: #57A0E6; }
 .cover { position: relative; margin-top: 5.4rem; background: var(--card); border-radius: 2rem; padding: 1.6rem 1.4rem 1.4rem; box-shadow: var(--shadow); }
-.cover .issue { margin: 0 0 0.3rem; font-size: var(--t1); font-weight: 500; color: var(--ink-2); }
+.cover .kicker { margin: 0 0 0.3rem; font-size: var(--t1); font-weight: 500; color: var(--ink-2); }
 .cover h1 { font-size: var(--t5); line-height: 1.02; letter-spacing: -0.04em; margin-bottom: 1rem; }
 .cover > :last-child { margin-bottom: 0; }
 .cover .names { color: var(--ink-2); font-size: var(--t1); }
