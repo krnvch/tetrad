@@ -88,7 +88,7 @@ const Sound = (() => {
     const c = b.classList;
     if (b.textContent.trim().startsWith('Стереть')) return 'erase';
     if (c.contains('card')) return 'flip';
-    if (c.contains('mtile') || c.contains('ptile')) return 'tile';
+    if (c.contains('ptile')) return 'tile';
     if (c.contains('primary')) return 'go';
     if (!c.contains('btn') && !c.contains('link')) return 'key';          // cells, letters, signs, answer places
     if (b.closest('.numpad, .pad, .tiles')) return 'key';

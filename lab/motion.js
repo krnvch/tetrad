@@ -72,7 +72,7 @@ const Motion = (() => {
 
   /* ---------- the difference between two pictures ---------- */
 
-  const CELLS = '.slot, .pcell, .scell, .cell, .mcell, .tile, .mtile, .card, .choices .btn, .answerbox, .word, .found li';
+  const CELLS = '.slot, .pcell, .scell, .cell, .mcell, .tile, .card, .choices .btn, .answerbox, .word, .found li';
   const kind = (n) => (n.tagName === 'LI' ? 'li' : n.classList[0]);
   const GOOD = ['ok', 'right', 'hit', 'okcell', 'matched'];
   const BAD = ['bad', 'wrong', 'nope', 'wrongcell', 'missed'];
@@ -217,12 +217,6 @@ const Motion = (() => {
     const filled = pairs.filter((p) => p.n.textContent && p.n.textContent !== p.b.text);
     const good = pairs.filter((p) => fresh(p, GOOD)), bad = pairs.filter((p) => fresh(p, BAD));
 
-    if (name === 'mtile') {
-      const gone = pairs.filter((p) => fresh(p, ['empty']));
-      if (gone.length === 2) meet(gone.map((p) => p.b));
-      pairs.filter((p) => has(p.b.cls, 'blocked') && !any(p.n.className, ['blocked', 'empty'])).forEach((p) => anim(p.n, [{ backgroundColor: '#CDD5E1' }, {}], 260, { delay: 160, ease: 'ease' }));
-      return;
-    }
     if (name === 'card') {
       pairs.filter((p) => has(p.n.className, 'up') !== has(p.b.cls, 'up')).forEach((p) => {
         anim(p.n, [{ transform: 'perspective(600px) rotateY(90deg)' }, { transform: 'perspective(600px) rotateY(0)' }], 220, { delay: 110 });
@@ -244,15 +238,6 @@ const Motion = (() => {
     if (filled.length > 1 && !good.length && !bad.length) filled.forEach((p, i) => pop(p.n, 80 + i * Math.min(240, 1600 / filled.length)));
     else if (name === 'slot' && filled.length === 1 && !good.length && !bad.length) anim(filled[0].n, [{ transform: 'scale(0.92)' }, { transform: 'none' }], 180);
     pairs.filter((p) => fresh(p, ['active'])).forEach((p) => wake(p.n, 0));
-  }
-
-  // A found pair of tiles comes together and leaves.
-  function meet([a, b]) {
-    const mid = { x: (a.r.left + b.r.left) / 2, y: (a.r.top + b.r.top) / 2 };
-    for (const t of [a, b]) {
-      const to = 'translate(' + (mid.x - t.r.left) * 0.8 + 'px, ' + (mid.y - t.r.top) * 0.8 + 'px)';
-      ghost(t.n, t.r, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: to, offset: 0.65 }, { opacity: 0, transform: to + ' scale(0.8)' }], 420, EASE.move);
-    }
   }
 
   function verdict(fb) {

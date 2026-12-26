@@ -157,7 +157,7 @@ button {
 .glyph { display: block; flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Cells of every kind share one look. */
-.tile, .cell, .mcell, .mtile, .pcell, .slot, .card {
+.tile, .cell, .mcell, .pcell, .slot, .card {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -169,11 +169,11 @@ button {
   font-weight: 600;
   line-height: 1;
 }
-.cell, .mcell, .mtile { border-width: var(--edge-s); }
+.cell, .mcell { border-width: var(--edge-s); }
 .tile, .cell, .mcell { aspect-ratio: 1 / 1; }
 
 /* States: waiting for input, right, wrong. Only colors change, so nothing moves. */
-.slot.active, .pcell.active, .answerbox.active, .mtile.sel, .mtile.hinted {
+.slot.active, .pcell.active, .answerbox.active {
   border-color: var(--blue); background: var(--blue-bg); color: var(--blue-ink);
 }
 .slot.ok, .slot.ok:disabled, .pcell.ok, .answerbox.ok, .cell.hit, .mcell.sym.okcell, .card.matched, .choices .btn.right {
@@ -537,24 +537,6 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .card { aspect-ratio: 5 / 4; background: linear-gradient(180deg, #0A62FF, #4C92FF); border-color: transparent; font-size: min(3rem, 13vw); }
 .card.up { background: var(--card); border-color: var(--line); opacity: 1; }
 .card.matched { background: var(--good-bg); border-color: var(--good); }
-
-.mahjong { --rows: 4; position: relative; margin: 0.9rem auto 0.8rem; width: min(100%, max(16rem, (100vh - 21rem) * 5 / var(--rows))); width: min(100%, max(16rem, (100dvh - 21rem) * 5 / var(--rows))); aspect-ratio: 5 / var(--rows); }
-.mahjong.five { --rows: 5; }
-/* Every layer is a little higher: the lower edge of a tile is its thickness. */
-.mtile {
-  position: absolute;
-  z-index: calc(1 + var(--z) * 2);
-  left: calc(var(--x) * 20%);
-  top: calc(var(--y) * 100% / var(--rows) - var(--z) * 6px);
-  width: calc(20% - 4px);
-  height: calc(100% / var(--rows) - 8px);
-  font-size: min(2.1rem, 9.5vw);
-  box-shadow: 0 5px 0 #8490A3, 0 9px 12px rgba(11, 26, 48, calc(0.12 + var(--z) * 0.12));
-}
-.mtile.blocked { background: #CDD5E1; }
-.mtile.blocked span { opacity: 0.45; }
-.mtile.sel, .mtile.hinted { box-shadow: 0 5px 0 var(--blue); }
-.mtile.empty { visibility: hidden; }
 
 .sudoku { display: grid; margin: 0.4rem auto 0.8rem; border: 3px solid var(--ink); border-radius: var(--r-s); overflow: hidden; }
 .sudoku.s4 { grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 19rem; }

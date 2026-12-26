@@ -5,8 +5,10 @@
 
 /* ---------- mahjong with a tray ---------- */
 
+const TILES = ['🌷', '🌻', '🌹', '🍀', '🍎', '🍓', '🐝', '🦋', '🐞', '🍄', '🍋', '🐟', '🌙', '🍇', '🔔', '🔑', '☂️', '🚗', '🏠', '⭐'];
 const TRAY = 4;
 // Slots are [column, row, layer]. Halves let a tile show from under the ones above it.
+function layerSlots(cols, rows, x, y, z) { return Array.from({ length: cols * rows }, (_, k) => [x + k % cols, y + Math.floor(k / cols), z]); }
 const HEAPS = [
   [   // 24 tiles, two layers
     layerSlots(5, 4, 0, 0, 0).concat(layerSlots(2, 2, 1.5, 0.5, 1)),
@@ -70,7 +72,7 @@ function heapWay(board, tray, lids) {
 }
 
 register({
-  id: 'heap', domain: 'Внимание', title: 'Маджонг с лотком', isNew: true,
+  id: 'mahjong', domain: 'Внимание', title: 'Маджонг', isNew: true,
   intro: 'Снимайте плитки в лоток. Две одинаковые исчезают.',
   run(ctx) {
     const slots = pick(HEAPS[state.level - 1]), lids = heapLids(slots), rows = state.level === 3 ? 5 : 4, wait = byLevel(2, 3, 3);
