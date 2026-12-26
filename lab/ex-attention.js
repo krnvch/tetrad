@@ -11,7 +11,7 @@ function schulteRun(ctx, opts) {
   const deck = shuffle(targets);
   const side = Math.sqrt(deck.length);
   const cells = new Map();
-  let at = 0;
+  let at = 0, wrong = 0;
   const say = (t) => (opts.two ? (t.red ? 'красное ' : 'белое ') : 'число ') + t.n;
   const status = el('div', { class: 'seek' }, note('Нажмите на ' + say(targets[0])));
   const bottom = el('div', {});
@@ -29,6 +29,7 @@ function schulteRun(ctx, opts) {
     const want = targets[at];
     if (t !== want) {
       const was = targets.indexOf(t) < at;
+      if (!was) wrong++;
       Sound.verdict(was ? 'info' : 'bad');
       status.replaceChildren(el('p', { class: 'note miss', role: 'status' }, was ? 'Это число уже найдено. Нужно ' + say(want) + '.' : 'Не это. Нужно ' + say(want) + '.'));
       flash(cells.get(t), 'nope');
@@ -38,6 +39,7 @@ function schulteRun(ctx, opts) {
     at++;
     if (at < targets.length) return status.replaceChildren(note('Теперь ' + say(targets[at])));
     status.replaceChildren();
+    ctx.score(wrong < 3 ? 1 : wrong < 6 ? 0.75 : 0.5);
     bottom.replaceChildren(
       feedback(true, 'Все числа найдены.'),
       el('button', { class: 'btn primary', onclick: () => ctx.finish() }, 'Дальше'));

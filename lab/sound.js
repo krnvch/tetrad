@@ -66,7 +66,9 @@ const Sound = (() => {
     if (p && p.then) p.then(fn).catch(() => {});
   }
 
+  let off = false;           // the switch in the profile
   function play(name, delay, isPress) {
+    if (off) return;
     const mine = isPress ? (press = { src: null, off: false, t: performance.now() }) : null;
     ready(() => {
       if (mine && mine.off) return;
@@ -175,6 +177,7 @@ const Sound = (() => {
       play('page');
     },
     done() { play('done', 0.2); },
-    penDown, penMove, penUp,
+    penDown(x, y) { if (!off) penDown(x, y); }, penMove, penUp,
+    set off(v) { off = v; },
   };
 })();

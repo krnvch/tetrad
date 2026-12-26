@@ -1,3 +1,6 @@
 'use strict';
 
-home();
+wake();
+applyLook();
+openTab('today');
+splash();

@@ -14,7 +14,7 @@ const Motion = (() => {
   const T = { leave: 140, enter: 380, move: 420, sheet: 460, sheetOut: 280, step: 700 };
   const SHIFT = 32;
   const STILL_PROPS = ['opacity', 'backgroundColor', 'borderColor', 'color', 'offset'];   // what is left with «Reduce Motion» on
-  const BLUE_BG = '#D6E4FF', LINE = '#8490A3', INK = '#0B1A30';
+  const BLUE_BG = 'var(--blue-lit)', LINE = 'var(--line)', INK = 'var(--ink)';
   const FLAT = '0 0 0 rgba(11, 26, 48, 0)', RAISED = '0 14px 24px -6px rgba(11, 26, 48, 0.32)';
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -54,9 +54,9 @@ const Motion = (() => {
   // «No», said quietly.
   const nod = (n) => anim(n, [0, -4, 4, -2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), 320, { ease: 'ease-in-out' });
   // An empty place turns blue: now it is waiting.
-  const wake = (n, delay) => anim(n, [{ backgroundColor: '#fff', borderColor: LINE }, {}], 360, { delay, ease: 'ease' });
+  const wake = (n, delay) => anim(n, [{ backgroundColor: 'var(--card)', borderColor: LINE }, {}], 360, { delay, ease: 'ease' });
   // A button pressed by nobody: the hint shows where to tap.
-  const press = (n) => anim(n, [{ transform: 'none' }, { transform: 'scale(0.94)', backgroundColor: BLUE_BG, borderColor: '#005BFF', offset: 0.3 }, { transform: 'none', backgroundColor: BLUE_BG, borderColor: '#005BFF', offset: 0.6 }, { transform: 'none' }], 700, { ease: 'ease' });
+  const press = (n) => anim(n, [{ transform: 'none' }, { transform: 'scale(0.94)', backgroundColor: BLUE_BG, borderColor: 'var(--blue)', offset: 0.3 }, { transform: 'none', backgroundColor: BLUE_BG, borderColor: 'var(--blue)', offset: 0.6 }, { transform: 'none' }], 700, { ease: 'ease' });
   const draw = (path, ms, delay) => anim(path, [{ strokeDasharray: '1 1', strokeDashoffset: 1, opacity: 0 }, { opacity: 1, offset: 0.05 }, { strokeDasharray: '1 1', strokeDashoffset: 0, opacity: 1 }], ms, { delay, ease: EASE.move });
 
   // Something that is already gone from the page and only has to leave the eye.
@@ -120,7 +120,7 @@ const Motion = (() => {
       steps.forEach((n, i) => {
         if (n.className === was.steps[i]) return;
         const now = n.className === 'now', wasNow = was.steps[i] === 'now';
-        anim(n, [{ backgroundColor: wasNow ? '#005BFF' : '#E1E6EE' }, {}], T.move, { ease: EASE.move });
+        anim(n, [{ backgroundColor: wasNow ? 'var(--blue)' : 'var(--hair)' }, {}], T.move, { ease: EASE.move });
         if (now) anim(n, [{ color: 'transparent' }, {}], T.move, { ease: 'ease' });
         else draw(n.querySelector('path'), 300, 160);
       });
@@ -128,7 +128,7 @@ const Motion = (() => {
     const pips = [...app.querySelectorAll('.pips span')];
     if (pips.length === was.pips.length) {
       pips.forEach((n, i) => {
-        if (n.className !== was.pips[i]) anim(n, [{ backgroundColor: was.pips[i] === 'now' ? '#005BFF' : '#C6CEDA' }, {}], T.move, { ease: 'ease' });
+        if (n.className !== was.pips[i]) anim(n, [{ backgroundColor: was.pips[i] === 'now' ? 'var(--blue)' : 'var(--pip)' }, {}], T.move, { ease: 'ease' });
       });
     }
     const main = app.querySelector('.dock .btn.primary');
@@ -231,9 +231,9 @@ const Motion = (() => {
     good.forEach((p, i) => {
       const d = wait + Math.min(i * 60, 480);
       swell(p.n, d);
-      if (wait) anim(p.n, [{ backgroundColor: '#fff', borderColor: '#8490A3', color: INK }, {}], 200, { delay: d, ease: 'ease' });
+      if (wait) anim(p.n, [{ backgroundColor: 'var(--card)', borderColor: LINE, color: INK }, {}], 200, { delay: d, ease: 'ease' });
     });
-    pairs.filter((p) => fresh(p, ['gone'])).forEach((p, i) => anim(p.n, [{ opacity: 1, transform: 'none', color: '#0B1A30' }, { transform: 'scale(0.97)', offset: 0.4 }, {}], 420, { delay: 200 + i * 220 }));
+    pairs.filter((p) => fresh(p, ['gone'])).forEach((p, i) => anim(p.n, [{ opacity: 1, transform: 'none', color: INK }, { transform: 'scale(0.97)', offset: 0.4 }, {}], 420, { delay: 200 + i * 220 }));
     // A shown solution comes one piece at a time.
     if (filled.length > 1 && !good.length && !bad.length) filled.forEach((p, i) => pop(p.n, 80 + i * Math.min(240, 1600 / filled.length)));
     else if (name === 'slot' && filled.length === 1 && !good.length && !bad.length) anim(filled[0].n, [{ transform: 'scale(0.92)' }, { transform: 'none' }], 180);
@@ -263,7 +263,7 @@ const Motion = (() => {
     });
     box.querySelectorAll('.slot.filled, .pcell.ok').forEach((n, i) => {
       const d = steps.length ? start + (i in fills ? fills[i] : steps.length - 1) * each + 480 : start + i * 520;
-      anim(n, [{ color: 'transparent', backgroundColor: '#fff', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
+      anim(n, [{ color: 'transparent', backgroundColor: 'var(--card)', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
       swell(n, d);
     });
   }
@@ -277,7 +277,7 @@ const Motion = (() => {
     v.className = 'veil ' + wasLevel;
     document.body.append(v);
     leave(v, FADE, T.move, { ease: 'ease' });
-    fromSky = wasLevel === 'level-cover';
+    fromSky = wasLevel === 'level-today';
   }
 
   // The page goes dark, the card comes up from the bottom edge and leaves the same way.
@@ -297,11 +297,10 @@ const Motion = (() => {
     sheetUntil = performance.now() + T.sheetOut * rate;
   }
 
-  function lessonDone() {
-    const m = app.querySelector('.cover .mascot');
+  function lessonDone(card) {
+    const m = card.querySelector('.mascot');
     if (m) { m.style.transformOrigin = '50% 90%'; pop(m, 260, 0.7); }
-    app.querySelectorAll('.badges .badge').forEach((n, i) => pop(n, 520 + i * 70, 0.7));
-    anim(app.querySelector('.lbar .done'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 600, { delay: 420, ease: EASE.move });
+    card.querySelectorAll('.fins > span').forEach((n, i) => pop(n, 520 + i * 70, 0.7));
   }
 
   /* ---------- teaching: one step at a time, slowly ---------- */
@@ -368,7 +367,7 @@ const Motion = (() => {
     ], 900, { delay: on });
   }
 
-  const tint = (n, delay) => anim(n, [{ backgroundColor: '#fff' }, { backgroundColor: BLUE_BG, offset: 0.25 }, { backgroundColor: BLUE_BG, offset: 0.75 }, {}], 1200, { delay, ease: 'ease' });
+  const tint = (n, delay) => anim(n, [{ backgroundColor: 'var(--card)' }, { backgroundColor: BLUE_BG, offset: 0.25 }, { backgroundColor: BLUE_BG, offset: 0.75 }, {}], 1200, { delay, ease: 'ease' });
 
   // Everything that decides about a cell lights up, then the value appears.
   function sweep(around, to) {

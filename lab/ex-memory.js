@@ -351,7 +351,7 @@ register({
     const cards = shuffle(byLevel(PIC_MIXED, sample(pick(PIC_SETS), 8), pick(PIC_SETS)).flatMap((p) => [p, p]));
     const open = new Set();   // matched
     let turned = [];          // currently face up, not matched
-    let last = null;
+    let last = null, misses = 0;
     draw();
 
     function draw() {
@@ -383,7 +383,10 @@ register({
       last = null;
       if (turned.length === 2) {
         if (cards[turned[0]] === cards[turned[1]]) { turned.forEach((i) => open.add(i)); turned = []; last = 'hit'; }
-        else last = 'miss';
+        else { last = 'miss'; misses++; }
+        // Nobody finds all pairs without a miss: about one miss for a pair is a good game.
+        const fair = cards.length / 2 * 1.3;
+        ctx.score(misses <= fair ? 1 : fair / misses);
       }
       draw();
     }

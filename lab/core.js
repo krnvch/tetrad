@@ -21,11 +21,10 @@ const ABOUT = {
   'Рука': 'Вести линию твёрдо',
   'Чтение': 'Читать с выражением',
 };
-const COUNT_WORDS = ['ноль', 'одно', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь'];
-
-// One level for all exercises, chosen by hand on the cover. What each level means: docs/08-levels.md.
-const LEVELS = [[1, 'Легче'], [2, 'Обычный'], [3, 'Труднее']];
-// byLevel('a', 'b', 'c') gives the value for the current level.
+// Three levels. The app picks one for each section by itself; by hand it is one for everything.
+// What each level means: docs/08-levels.md, when it changes: docs/14-difficulty-and-catalog.md.
+const LEVELS = [[1, 'Лёгкая'], [2, 'Обычная'], [3, 'Трудная']];
+// byLevel('a', 'b', 'c') gives the value for the level of the open exercise.
 function byLevel(...values) { return values[state.level - 1]; }
 
 const EX = {};
@@ -79,6 +78,7 @@ function textNode(text) {
 // The dock takes everything after the spacer, plus any result banner, and sticks
 // to the bottom: the verdict and the main button are always in the same place.
 let screenKey = null;
+let tabBar = null;   // lives outside of #app, see screens.js
 function show(...nodes) {
   closeSheet();
   const was = Motion.look();
@@ -99,6 +99,7 @@ function show(...nodes) {
     );
   }
   // Keep the scroll position while the same screen redraws.
+  if (tabBar) tabBar.hidden = true;
   const key = ['.instruction', '.counter', 'h1'].map((q) => { const n = app.querySelector(q); return n ? n.textContent : ''; }).join('|');
   const same = key === screenKey;
   if (!same) window.scrollTo(0, 0);
@@ -127,11 +128,27 @@ function freshSome(kind, keys, n) {
   while (out.length < n) { const k = fresh(kind, keys); if (!out.includes(k)) out.push(k); }
   return out;
 }
-function fresh(kind, keys) {
-  const used = (state.recent[kind] || []).filter((k) => keys.includes(k));
+// Topics the person chose come first; every fifth set is from outside them. Nothing suits: anything goes.
+function byTopic(kind, keys) {
+  const map = TOPIC_OF[kind], n = state.turns[kind] = (state.turns[kind] || 0) + 1;
+  if (!map || !state.topics.length || n % 5 === 0) return keys;
+  const mine = keys.filter((k) => !map[k] || state.topics.includes(map[k]));
+  return mine.length > 1 ? mine : keys;
+}
+// Sets people remember: the catalog has a shelf of its own and does not touch what waits for the lessons.
+// It works once a kind has enough sets; with a handful everything is shared, the oldest first.
+const SHELF = 10, SHELF_FROM = 20;
+const REMEMBERED = /^(list|story|words|odd\d|order|cloze|wheel\d)$/;
+function fresh(kind, all) {
+  let keys = byTopic(kind, all);
+  if (REMEMBERED.test(kind) && all.length >= SHELF_FROM) {
+    const part = keys.filter((k) => (all.indexOf(k) >= all.length - SHELF) === !cur.inLesson);
+    if (part.length > 1) keys = part;
+  }
+  const seen = (state.recent[kind] || []).filter((k) => all.includes(k)), used = seen.filter((k) => keys.includes(k));   // the oldest first
   const free = keys.filter((k) => !used.includes(k));
-  const key = pick(free.length ? free : keys.filter((k) => k !== used[used.length - 1]));
-  state.recent[kind] = (free.length ? used : []).concat(key);
+  const key = pick(free.length ? free : used.slice(0, Math.max(1, Math.min(3, used.length - 1))));
+  state.recent[kind] = seen.filter((k) => k !== key).concat(key);
   save();
   return key;
 }
@@ -156,123 +173,188 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
 }
 
-const freshState = () => ({ level: 2, lesson: 0, step: 0, doneOn: null, list: 0, recent: {}, done: {}, seen: {} });
-let state = load() || freshState();
-delete state.log; delete state.schulte;   // left over from older builds
-if (![1, 2, 3].includes(state.level)) state.level = 2;
-// Samples were rewritten: show each of them once more.
-if (state.samples !== 3) { state.samples = 3; state.seen = {}; }
+/* ---------- what is remembered ----------
+   Everything stays in this browser. g: the picker; plan: the lesson being done or the next one;
+   past: finished lessons; recent: sets already shown, by kind. */
 
-// lesson: which one is open, counted from zero. doneOn: the day it was finished, or null.
-if (!Number.isInteger(state.lesson) || state.lesson < 0) state.lesson = 0;
-if (state.doneOn === undefined) state.doneOn = state.step >= lessonSize() ? 'before' : null;   // finished in an older build
+const freshState = () => ({
+  v: 5, level: 2, auto: true, manual: 2, g: Picker.create(), plan: null, step: 0, res: [], began: null, past: [], shift: 0,
+  list: null, listLevel: 2, recent: {}, turns: {}, seen: {},
+  name: '', photo: '', topics: [], sound: true, melody: false, vibro: true, look: 0, big: false, contrast: false, bell: true, lang: 0,
+});
 
-function plan() { return lessonPlan(state.lesson); }
-function lessonSize() { return plan().length; }
-function lessonNo() { return state.lesson + 1; }
+// Days. A new one starts at four in the morning, so a late evening still counts as the same day.
+// shift: only for the lab, days we jumped ahead.
+function now() { return new Date(Date.now() - 4 * 3600e3 + state.shift * 864e5); }
+function dayKey(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function today() { return dayKey(now()); }
+function daysBetween(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
+function doneToday() { return state.past.filter((l) => l.day === today()); }
 
-// A new day starts at four in the morning, so a late evening still counts as the same day.
-function today() {
-  const d = new Date(Date.now() - 4 * 3600e3);
-  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
-}
-// The next lesson opens on another day after the last one was finished. An unfinished lesson waits as long as needed.
-function lessonDue() { return state.doneOn !== null && state.doneOn !== today(); }
-function openLesson(n) {
-  state.lesson = Math.max(0, n);
-  state.step = 0;
-  state.doneOn = null;
+/* ---------- the lesson ---------- */
+
+const LESSON_SIZE = 7;
+function lessonNo() { return state.g.day + 1; }
+// The plan is stored in a short form: names, not objects.
+function layPlan() {
+  const last = state.past[state.past.length - 1], away = last ? daysBetween(last.day, today()) : 0;
+  const calm = away >= 7;
+  if (calm) state.g.bad = 2;   // nothing new in the first lesson after a break
+  if (away >= 30 && state.rested !== last.day) {
+    state.rested = last.day;
+    Object.values(state.g.lvl).forEach((l) => { l.l = Math.max(0, l.l - 1); l.win = []; l.hold = -1; });
+  }
+  state.plan = { calm, items: Picker.plan(state.g).map((e) => ({ id: pickId(e, state.g.day), n: e.m.n, lvl: calm ? Math.max(0, e.lvl - 1) : e.lvl, why: e.why, hard: e.hard, fresh: e.fresh, recall: !!e.recall })) };
+  state.step = 0; state.res = []; state.began = null;
   save();
 }
-// The phone keeps the page open overnight: look at the calendar when the person comes back to the cover.
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && document.body.className === 'level-cover' && !document.querySelector('.sheet:not(.closing)') && lessonDue()) home();
-});
+function plan() { return state.plan.items; }
+// Before the lesson has begun the plan can still change: the person was away, or the level was switched.
+function checkPlan() {
+  const last = state.past[state.past.length - 1], calm = !!last && daysBetween(last.day, today()) >= 7;
+  if (!state.plan || (state.step === 0 && state.plan.calm !== calm)) layPlan();
+}
+
+// The level of an exercise, 1 to 3. entry: a place in the lesson, or null when it comes from the catalog.
+function levelOf(id, entry) {
+  if (!state.auto) return state.manual;
+  return (entry ? entry.lvl : state.g.lvl[EX[id].domain].l) + 1;
+}
+// What most sections are on: the one word people see.
+function commonLevel() {
+  if (!state.auto) return state.manual;
+  const n = [0, 0, 0];
+  Object.values(state.g.lvl).forEach((l) => { n[l.l]++; });
+  return n[1] >= Math.max(n[0], n[2]) ? 2 : n[2] > n[0] ? 3 : 1;
+}
+// Switched back to automatic: all sections start from the level that was chosen by hand.
+function setAuto(on) {
+  state.auto = on;
+  if (on) {
+    Object.values(state.g.lvl).forEach((l) => { l.l = state.manual - 1; l.win = []; });
+    if (state.plan) plan().forEach((e) => { e.lvl = Math.max(0, state.manual - 1 - (e.hard ? 1 : 0)); });
+  } else state.manual = commonLevel();
+  save();
+}
+function setManual(n) { state.manual = n; save(); }
+
+/* ---------- what came out of an exercise ----------
+   The blocks below and the exercises call feedback(), solution() and hints anyway: we listen there.
+   One mark per example. Right at once: 1; with a hint or after a mistake: a half; the answer was opened: 0. */
+
+let cur = { marks: {}, n: null, counted: false, inLesson: false, score: null };
+const UNCOUNTED = ['trace-line', 'trace-shape', 'read', 'list-learn'];
+function mark(what) {
+  if (cur.n === null && cur.counted) return;   // a summary after all examples
+  const m = cur.marks[cur.n || 0] = cur.marks[cur.n || 0] || { slips: 0 };
+  if (what === 'slip' && m.ok) return;
+  if (what === 'slip') m.slips++; else m[what] = true;
+}
+// → { r: 0..1 or null, ok, of }: r goes to the picker, «верно 5 из 7» goes to the history.
+function outcome(id) {
+  if (UNCOUNTED.includes(id)) return { r: null };
+  if (cur.score !== null) return { r: cur.score };
+  const all = Object.values(cur.marks).filter((m) => m.ok || m.solved || m.slips);
+  if (!all.length) return { r: null };
+  const one = all.length === 1, plain = one || ['maze', 'dots', 'tiles'].includes(id);   // a long single puzzle: one hint is not half of the work
+  const worth = (m) => (m.solved || !m.ok ? 0 : one ? Math.max(0.5, 1 - m.slips * 0.25) : m.slips ? 0.5 : 1);
+  const free = Picker.by(pickName(id)).free;
+  const r = free ? all.filter((m) => m.ok && !m.solved).length / all.length : all.reduce((s, m) => s + worth(m), 0) / all.length;
+  return { r, ok: plain ? undefined : all.filter((m) => m.ok && !m.solved).length, of: plain ? undefined : all.length };
+}
+
+// The end of a lesson: tell the picker, put it into the history, lay out the next one.
+function closeLesson() {
+  const items = plan(), les = items.map((e) => ({ m: Picker.by(e.n), lvl: e.lvl, hard: e.hard, recall: e.recall })), res = state.res;
+  const at = items.findIndex((e) => e.recall);
+  const forPicker = items.map((e, i) => {
+    const x = res[i];
+    if (x.skip) return 'skip';
+    if (e.id === 'list-learn' && at !== -1) return res[at].skip ? null : res[at].r;   // the list is judged by how it was recalled
+    return x.r === undefined ? null : x.r;
+  });
+  Picker.finish(state.g, les, forPicker, state.plan.calm || !state.auto);
+  const lesson = { no: state.g.day, day: today(), ex: items.map((e, i) => ({ id: e.id, ok: res[i].ok, of: res[i].of, skip: res[i].skip || undefined })) };
+  state.past.push(lesson);
+  layPlan();
+  return lesson;
+}
+
+/* ---------- a person who has been here for a while ----------
+   For the lab and the showings: a month of lessons, so that the history and the catalog are not empty. */
+
+function seeded(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const DEMO_DAYS = [33, 31, 29, 28, 24, 23, 21, 18, 17, 14, 14, 6, 6, 6, 4, 2, 1];   // days ago
+const DEMO_SIZE = { sums: 8, signs: 5, money: 4, clock: 4, better: 4, symbols: 8, digits: 4, pyramid: 3, linksum: 3, sumway: 2, proverb: 3, anagram: 3, gaps: 4, odd: 4, 'list-recall': 11, story: 4, matrix: 3, faces: 4, changed: 3, oddsign: 5, labels: 4, lifesize: 3, series: 4, letters: 4, pattern: 3, order: 2, rps: 2, domino: 2, magic: 2, mirror: 6, cubes: 4, poem: 3, whom: 3 };
+function demoState() {
+  const s = Object.assign(freshState(), { name: 'Мария', topics: ['Сад', 'Животные', 'Кухня', 'Погода', 'Музыка'] });
+  const keep = state, chance = seeded(3);
+  state = s;
+  s.g.rnd = chance;
+  DEMO_DAYS.forEach((ago, k) => {
+    s.plan = { items: Picker.plan(s.g).map((e) => ({ id: pickId(e, s.g.day), n: e.m.n, lvl: e.lvl, hard: e.hard, fresh: e.fresh, recall: !!e.recall })) };
+    s.res = s.plan.items.map((e, i) => {
+      if (k % 5 === 3 && i === 4) return { skip: true };
+      const of = DEMO_SIZE[e.id];
+      if (!of) return { r: UNCOUNTED.includes(e.id) ? null : 1 };
+      const ok = Math.max(1, of - (chance() < 0.45 || (of < 4 && k % 2) ? 0 : 1));
+      return { r: ok / of, ok, of };
+    });
+    s.shift = -ago;
+    closeLesson();
+    s.shift = 0;
+  });
+  s.g.rnd = Math.random;
+  layPlan();
+  state = keep;
+  return s;
+}
+
+// An older build kept only the number of the lesson: go through that many lessons with an even result.
+function fromOld(old) {
+  const s = freshState(), keep = state;
+  state = s;
+  const n = (old.lesson || 0) + (old.doneOn ? 1 : 0);
+  for (let i = 0; i < n; i++) { const L = Picker.plan(s.g); Picker.finish(s.g, L, L.map((e) => (e.recall ? null : 0.8)), true); }
+  s.recent = old.recent || {};
+  s.seen = old.seen || {};
+  if ([1, 3].includes(old.level)) { s.auto = false; s.manual = old.level; }
+  state = keep;
+  return s;
+}
+
+let state = null;
+// Runs from boot.js: the exercises have to be registered first.
+function wake() {
+  const old = load();
+  if (old && old.v === 5) state = Object.assign(freshState(), old);
+  else state = CAN_JUMP ? demoState() : old ? fromOld(old) : freshState();
+  state.g.rnd = Math.random;
+  checkPlan();
+  save();
+}
 
 /* ---------- screens ---------- */
 
 // Each level of the workbook has its own look, so it is clear where you are:
 // cover (today's lesson), contents (list of exercises), page (one exercise).
+// today: the sky; me: a lighter sky; list: catalog and history; page: one exercise.
 function setLevel(name) {
-  const was = document.body.className;
-  if (was !== 'level-' + name && (was === 'level-cover' || name === 'cover')) Motion.veil(was);
-  document.body.className = 'level-' + name;
-  // The browser bar takes the color of the page.
-  document.querySelector('meta[name="theme-color"]').content = name === 'cover' ? '#57A0E6' : '#F3F5F9';
+  const was = document.body.className, next = 'level-' + name;
+  if (was !== next && (was === 'level-today' || name === 'today')) Motion.veil(was);
+  document.body.className = next;
+  paintBar();
 }
-
-// Section badges of the lesson in one row, with the names under them.
-function sections() {
-  const names = uniq(plan().map((id) => EX[id].domain));
-  const text = names.join(', ').toLowerCase();
-  return [
-    el('div', { class: 'badges' }, names.map((d) => badge(d))),
-    el('p', { class: 'names' }, text[0].toUpperCase() + text.slice(1)),
-  ];
+// The browser bar takes the color of the page.
+function paintBar() {
+  const dark = document.documentElement.classList.contains('dark'), sky = document.body.className;
+  document.querySelector('meta[name="theme-color"]').content = sky === 'level-today' ? (dark ? '#12305E' : '#57A0E6') : sky === 'level-me' ? (dark ? '#17386B' : '#9CC6F3') : dark ? '#0E1929' : '#F3F5F9';
 }
 
 // Lesson progress: numbered steps, passed ones get a check mark. The current one says what is counted (note 55).
 function lessonBar(step) {
-  return el('div', { class: 'steps', role: 'img', 'aria-label': 'Упражнение ' + Math.min(step + 1, lessonSize()) + ' из ' + lessonSize() },
+  return el('div', { class: 'steps', role: 'img', 'aria-label': 'Упражнение ' + (step + 1) + ' из ' + LESSON_SIZE },
     plan().map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null }, k < step ? glyph('check') : k === step ? 'Упражнение ' + (k + 1) : k + 1)));
-}
-
-// The same on the cover: one segment per exercise of today's lesson.
-function coverBar(step) {
-  return el('div', { class: 'lbar', role: 'img', 'aria-label': 'Сделано упражнений: ' + step + ' из ' + lessonSize() },
-    plan().map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null })));
-}
-
-function home() {
-  if (lessonDue()) openLesson(state.lesson + 1);
-  const total = lessonSize();
-  // A repeat that has not gone past its first exercise is still a finished lesson.
-  const done = state.step >= total || (state.doneOn !== null && state.step === 0);
-  const started = state.step > 0 && !done;
-  setLevel('cover');
-  Sound.page();
-  show(
-    el('button', { class: 'gear', 'aria-label': 'Настройки. Уровень ' + state.level, onclick: openSettings }, glyph('gear'), 'Уровень ' + state.level),
-    el('div', { class: 'cover' },
-      mascot(),
-      el('p', { class: 'kicker' }, NAME),
-      el('h1', {}, 'Урок ' + lessonNo()),
-      coverBar(done ? total : state.step),
-      done
-        ? el('p', {}, 'Урок на сегодня сделан. Следующий завтра.')
-        : el('p', {}, started ? 'Сделано упражнений: ' + state.step + ' из ' + total + '.' : 'В уроке ' + COUNT_WORDS[total] + ' упражнений. Около\u00a015\u00a0минут.'),
-      el('div', { class: 'wavy' }),
-      sections(),
-    ),
-    el('div', { class: 'spacer' }),
-    done
-      ? el('button', { class: 'btn primary', onclick: () => { state.step = 0; save(); lessonIntro(); } }, 'Пройти урок ещё раз')
-      : el('button', { class: 'btn primary', onclick: lessonIntro }, started ? 'Продолжить урок' : 'Начать урок'),
-    el('button', { class: 'btn', onclick: catalog }, 'Все упражнения'),
-  );
-}
-
-function catalog() {
-  const blocks = [];
-  for (const d of DOMAINS) {
-    const ids = ORDER.filter((id) => EX[id].domain === d && !EX[id].hidden);
-    if (!ids.length) continue;
-    blocks.push(el('div', { class: 'group' }, badge(d), el('div', {}, el('h2', {}, d), el('p', {}, ABOUT[d]))));
-    for (const id of ids) {
-      blocks.push(el('button', { class: 'btn item', onclick: () => intro(id, null) },
-        el('span', { class: 'name' }, EX[id].title, EX[id].isNew ? el('span', { class: 'new' }, 'Новое') : null),
-        state.done[id] ? el('span', { class: 'mark' }, 'сделано') : null,
-      ));
-    }
-  }
-  setLevel('contents');
-  Sound.page();
-  show(
-    el('div', { class: 'topbar' }, backLink('Назад', home)),
-    el('h1', {}, 'Все упражнения'),
-    el('p', { class: 'hint' }, 'Выбирайте любое, в любом порядке.'),
-    blocks,
-  );
 }
 
 // The way back: an arrow and a word. The screen returns from the side it left to.
@@ -283,17 +365,23 @@ function backLink(text, go) {
 // Where am I: lesson bar and a caption, or a note that this is free practice.
 function whereLine(ex, step) {
   return step === null
-    ? el('p', { class: 'domain' }, ex.domain + ' · уровень ' + state.level)
+    ? el('p', { class: 'domain' }, ex.domain + ' · ' + LEVELS[state.level - 1][1].toLowerCase() + ' сложность')
     : lessonBar(step);
 }
 
-function lessonIntro() { intro(plan()[state.step], state.step); }
+function lessonIntro() {
+  if (state.began === null) { state.began = today(); save(); }
+  intro(plan()[state.step].id, state.step);
+}
 
 // step === null means the exercise was opened from the catalog.
 // The exercise opens at once. The first time a type comes up, the rule and a sample lie on top of it in a dialog.
 // pick: the entry stands for several variants, the level decides which one opens.
 function intro(id, step) {
   Sound.page();
+  const entry = step === null ? null : plan()[step];
+  state.level = levelOf(id, entry);
+  cur = { marks: {}, n: null, counted: false, inLesson: step !== null, score: null };
   const real = EX[id].pick ? EX[id].pick() : id;
   run(real, step, !state.seen[seenKey(real)], id);
 }
@@ -338,31 +426,35 @@ function sampleBox(ex) {
 function closeSheet() {
   const s = document.querySelector('.sheet:not(.closing)');
   app.inert = false;
+  if (tabBar) tabBar.inert = false;
   if (s) Motion.sheetOut(s);
 }
 
 // One main button. Ways out are quiet links under it: { label, fn }, empty ones are skipped.
 // Closing it in any way (button, cross, tap outside, Escape) does the same as the main button.
 // ex gives the badge, the rule and the sample; body replaces them.
-function openSheet({ title, ex, body, main, links, done, delay }) {
+// main may be missing: a list of choices closes by itself. cls: 'mid' puts the card in the middle.
+// close is given to body when it is a function.
+function openSheet({ title, ex, isNew, body, main, links, done, delay, cls }) {
   closeSheet();
   // The second tap of a double tap must not close a rule nobody has read yet. A key press has no detail.
   const born = performance.now(), early = (e) => e && e.detail && performance.now() - born < 450 + (delay || 0);
   const close = (e) => { if (early(e)) return; closeSheet(); if (done) done(); };
   const more = (links || []).filter((l) => l.fn);
-  const card = el('div', { class: 'sheet-in', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
-    el('header', { class: 'sheet-top' },
+  const card = el('div', { class: 'sheet-in' + (cls ? ' ' + cls : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
+    cls === 'mid' ? null : el('header', { class: 'sheet-top' },
       ex ? badge(ex.domain) : null,
-      el('h1', {}, title),
+      el('h1', {}, title, isNew ? el('span', { class: 'new' }, 'Новое') : null),
       el('button', { class: 'close', 'aria-label': 'Закрыть', onclick: close }, glyph('cross'))),
-    el('div', { class: 'sheet-body' }, body || [ruleBox(ex), sampleBox(ex)]),
-    el('div', { class: 'sheet-foot' },
+    el('div', { class: 'sheet-body' }, typeof body === 'function' ? body(close) : body || [ruleBox(ex), sampleBox(ex)]),
+    main ? el('div', { class: 'sheet-foot' },
       el('button', { class: 'btn primary', onclick: close }, main),
-      more.length ? el('div', { class: 'ways' }, more.map((l) => el('button', { class: 'link', onclick: () => { closeSheet(); l.fn(); } }, l.label))) : null));
-  const sheet = el('div', { class: 'sheet', onclick: (e) => { if (e.target === sheet) close(e); } }, card);
+      more.length ? el('div', { class: 'ways' }, more.map((l) => el('button', { class: 'link', onclick: () => { closeSheet(); l.fn(); } }, l.label))) : null) : null);
+  const sheet = el('div', { class: 'sheet' + (cls ? ' ' + cls : ''), onclick: (e) => { if (e.target === sheet) close(e); } }, card);
   sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.body.append(sheet);
   app.inert = true;
+  if (tabBar) tabBar.inert = true;
   card.focus({ preventScroll: true });
   Motion.sheetIn(sheet, delay);
 }
@@ -372,40 +464,6 @@ function openHelp(ex, actions) {
   openSheet({
     title: 'Помощь', ex, main: 'Вернуться к упражнению',
     links: [{ label: 'Показать решение', fn: actions.solve }, { label: 'Пропустить упражнение', fn: actions.skip }],
-  });
-}
-
-// For the lab only: any lesson at once, without waiting for tomorrow.
-function lessonJump(changed) {
-  const name = el('p', { class: 'jump-name', role: 'status' });
-  const back = el('button', { class: 'btn', onclick: () => go(-1) }, 'Прошлый урок');
-  const paint = () => { name.textContent = 'Открыт урок ' + lessonNo(); back.disabled = state.lesson === 0; };
-  const go = (d) => { openLesson(state.lesson + d); changed(); paint(); };
-  paint();
-  return el('div', { class: 'jump' }, name, el('p', { class: 'hint' }, 'Урок — это один день. Только для опытов.'),
-    el('div', { class: 'jump-ways' }, back, el('button', { class: 'btn', onclick: () => go(1) }, 'Следующий урок')));
-}
-
-// The level is a setting for testing: later the app will choose it by itself (docs/backlog.md).
-function openSettings() {
-  const box = el('div', { class: 'levels', role: 'radiogroup', 'aria-label': 'Уровень упражнений' });
-  const paint = () => box.replaceChildren(...LEVELS.map(([n, name]) => el('button', {
-    class: 'btn level', role: 'radio', 'aria-checked': String(state.level === n),
-    onclick: () => { state.level = n; save(); paint(); },
-  }, el('span', { class: 'num' }, n), el('span', {}, name), state.level === n ? glyph('check') : null)));
-  paint();
-  let jumped = false;
-  openSheet({
-    title: 'Уровень',
-    body: [el('p', { class: 'rule' }, 'Для всех упражнений, и в уроке тоже.'), box, CAN_JUMP ? lessonJump(() => { jumped = true; }) : null],
-    main: 'Готово',
-    done() {
-      if (jumped) return home();
-      const gear = app.querySelector('.gear');
-      if (!gear) return;
-      gear.lastChild.textContent = 'Уровень ' + state.level;
-      gear.setAttribute('aria-label', 'Настройки. Уровень ' + state.level);
-    },
   });
 }
 
@@ -419,20 +477,25 @@ function run(id, step, ask, listed) {
   const finish = (skipped) => {
     if (closed) return;
     closed = true;
-    if (!skipped) state.done[listed || id] = true;
-    else if (id === 'list-learn') state.list = null;   // nothing to ask about later
+    if (skipped && id === 'list-learn') state.list = null;   // nothing to ask about later
+    const got = skipped ? { skip: true } : outcome(listed || id);
     if (inLesson) {
+      state.res[step] = got;
       state.step = step + 1;
-      save();
-      if (state.step >= lessonSize()) { state.doneOn = today(); save(); lessonDone(); } else lessonIntro();
+      if (state.step < LESSON_SIZE) { save(); return lessonIntro(); }
+      lessonDone(closeLesson());
     } else {
+      // Opened by a person's own will: it will come more often. The answers do not count, repeats happen here.
+      if (!skipped) Picker.like(state.g, pickName(listed || id));
       save();
-      catalog();
+      openTab('catalog');
     }
   };
 
   const ctx = {
     finish: () => finish(false),
+    // For exercises where mistakes are not answers: how well it went, 0 to 1.
+    score(r) { cur.score = r; },
     inLesson,
     // Do it now, or when the first dialog is closed.
     ready(fn) { if (waiting) waiting.push(fn); else fn(); },
@@ -440,11 +503,12 @@ function run(id, step, ask, listed) {
     // help: { hint, solve } — what the exercise can offer right now.
     head(instruction, help) {
       const { hint, solve } = help || {};
+      cur.n = null;
       return [
         el('header', { class: 'zone-top' },
           el('div', { class: 'topbar' },
-            backLink('Выйти', inLesson ? home : catalog),
-            hint ? el('button', { class: 'link', onclick: hint }, 'Подсказка') : null,
+            backLink('Выйти', () => openTab(inLesson ? 'today' : 'catalog')),
+            hint ? el('button', { class: 'link', onclick: () => { mark('slip'); hint(); } }, 'Подсказка') : null,
             el('button', { class: 'link', onclick: () => openHelp(ex, { solve, skip: () => finish(true) }) }, 'Помощь'),
           ),
           whereLine(ex, step)),
@@ -459,7 +523,7 @@ function run(id, step, ask, listed) {
   // What has to be memorized stays hidden until the dialog is closed.
   app.classList.toggle('covered', ex.domain === 'Память');
   openSheet({
-    title: ex.title, ex, main: 'Начать упражнение', delay: 240,
+    title: ex.title, ex, isNew: inLesson && lessonNo() > 7 && plan()[step].fresh && !plan()[step].recall, main: 'Начать упражнение', delay: 240,
     done() {
       state.seen[seenKey(id)] = true;
       save();
@@ -471,28 +535,11 @@ function run(id, step, ask, listed) {
   });
 }
 
-function lessonDone() {
-  setLevel('cover');
-  Sound.done();
-  show(
-    el('div', { class: 'cover' },
-      mascot(),
-      el('p', { class: 'kicker' }, NAME),
-      el('h1', {}, 'Урок ' + lessonNo() + ' сделан'),
-      coverBar(lessonSize()),
-      el('p', {}, 'Следующий урок завтра.'),
-      el('div', { class: 'wavy' }),
-      sections(),
-    ),
-    el('div', { class: 'spacer' }),
-    el('button', { class: 'btn primary', onclick: home }, 'На главную'),
-  );
-  Motion.lessonDone();
-}
-
 /* ---------- shared blocks ---------- */
 
 function counter(n, total, word) {
+  cur.n = n;
+  if (total > 1) cur.counted = true;
   // Steps inside one exercise: full words and dots. Dots alone (note 49) and long bars (note 54) were both a puzzle.
   return total > 1 ? el('p', { class: 'hint counter' },
     el('b', {}, (word || 'Пример') + ' ' + (n + 1) + ' из ' + total),
@@ -509,9 +556,9 @@ function banner(kind, icon, text, extra) {
       el('span', {}, text)),
     extra.flat().filter(Boolean).map((x) => (typeof x === 'string' ? el('p', { class: 'why' }, x) : x)));
 }
-function feedback(ok, text, ...extra) { return banner(ok ? 'good' : 'bad', ok ? 'check' : 'cross', text, extra); }
+function feedback(ok, text, ...extra) { mark(ok ? 'ok' : 'slip'); return banner(ok ? 'good' : 'bad', ok ? 'check' : 'cross', text, extra); }
 // Neutral banner for a solution that was shown on request.
-function solution(text, ...extra) { return banner('info', 'arrow', text, extra); }
+function solution(text, ...extra) { mark('solved'); return banner('info', 'arrow', text, extra); }
 
 // A wrong answer is not the end: what is right stays, the rest can be done again. The answer is shown only on request.
 // Goes to the dock in place of «Дальше».
