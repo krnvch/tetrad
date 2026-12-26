@@ -5,6 +5,9 @@
 
 const app = document.getElementById('app');
 const KEY = 'lab-workbook-proto-v4';
+const NAME = 'Опыты';
+// Jumping between lessons is for us and the testers. Mom's address does not have it.
+const CAN_JUMP = !(location.hostname === 'krnvch.github.io' && !location.pathname.includes('/lab/'));
 
 const DOMAINS = ['Счёт', 'Речь', 'Память', 'Внимание', 'Логика', 'Фигуры', 'Рука', 'Чтение'];
 // What each group trains, one line on a phone. Only what the exercises really do: no promises about the brain.
@@ -18,7 +21,6 @@ const ABOUT = {
   'Рука': 'Вести линию твёрдо',
   'Чтение': 'Читать с выражением',
 };
-const LESSON = ['signs', 'list-learn', 'words', 'schulte', 'trace-shape', 'list-recall', 'proverb'];
 const COUNT_WORDS = ['ноль', 'одно', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь'];
 
 // One level for all exercises, chosen by hand on the cover. What each level means: docs/08-levels.md.
@@ -154,12 +156,39 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* private mode */ }
 }
 
-const freshState = () => ({ level: 2, step: 0, list: 0, recent: {}, done: {}, seen: {} });
+const freshState = () => ({ level: 2, lesson: 0, step: 0, doneOn: null, list: 0, recent: {}, done: {}, seen: {} });
 let state = load() || freshState();
 delete state.log; delete state.schulte;   // left over from older builds
 if (![1, 2, 3].includes(state.level)) state.level = 2;
 // Samples were rewritten: show each of them once more.
 if (state.samples !== 3) { state.samples = 3; state.seen = {}; }
+
+// lesson: which one is open, counted from zero through all issues. doneOn: the day it was finished, or null.
+if (!Number.isInteger(state.lesson) || state.lesson < 0) state.lesson = 0;
+if (state.doneOn === undefined) state.doneOn = state.step >= lessonSize() ? 'before' : null;   // finished in an older build
+
+function plan() { return lessonPlan(state.lesson); }
+function lessonSize() { return plan().length; }
+function issueNo() { return Math.floor(state.lesson / IN_ISSUE) + 1; }
+function lessonNo() { return state.lesson % IN_ISSUE + 1; }
+
+// A new day starts at four in the morning, so a late evening still counts as the same day.
+function today() {
+  const d = new Date(Date.now() - 4 * 3600e3);
+  return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+// The next lesson opens on another day after the last one was finished. An unfinished lesson waits as long as needed.
+function lessonDue() { return state.doneOn !== null && state.doneOn !== today(); }
+function openLesson(n) {
+  state.lesson = Math.max(0, n);
+  state.step = 0;
+  state.doneOn = null;
+  save();
+}
+// The phone keeps the page open overnight: look at the calendar when the person comes back to the cover.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && document.body.className === 'level-cover' && !document.querySelector('.sheet:not(.closing)') && lessonDue()) home();
+});
 
 /* ---------- screens ---------- */
 
@@ -175,7 +204,7 @@ function setLevel(name) {
 
 // Section badges of the lesson in one row, with the names under them.
 function sections() {
-  const names = uniq(LESSON.map((id) => EX[id].domain));
+  const names = uniq(plan().map((id) => EX[id].domain));
   const text = names.join(', ').toLowerCase();
   return [
     el('div', { class: 'badges' }, names.map((d) => badge(d))),
@@ -185,19 +214,21 @@ function sections() {
 
 // Lesson progress: numbered steps, passed ones get a check mark. The current one says what is counted (note 55).
 function lessonBar(step) {
-  return el('div', { class: 'steps', role: 'img', 'aria-label': 'Упражнение ' + Math.min(step + 1, LESSON.length) + ' из ' + LESSON.length },
-    LESSON.map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null }, k < step ? glyph('check') : k === step ? 'Упражнение ' + (k + 1) : k + 1)));
+  return el('div', { class: 'steps', role: 'img', 'aria-label': 'Упражнение ' + Math.min(step + 1, lessonSize()) + ' из ' + lessonSize() },
+    plan().map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null }, k < step ? glyph('check') : k === step ? 'Упражнение ' + (k + 1) : k + 1)));
 }
 
 // Issue progress on the cover: one segment per lesson.
 function issueBar(lessonsDone) {
-  return el('div', { class: 'lbar', role: 'img', 'aria-label': 'Уроков сделано: ' + lessonsDone + ' из 7' },
-    Array.from({ length: 7 }, (_, k) => el('span', { class: k < lessonsDone ? 'done' : k === lessonsDone ? 'now' : null })));
+  return el('div', { class: 'lbar', role: 'img', 'aria-label': 'Уроков сделано: ' + lessonsDone + ' из ' + IN_ISSUE },
+    Array.from({ length: IN_ISSUE }, (_, k) => el('span', { class: k < lessonsDone ? 'done' : k === lessonsDone ? 'now' : null })));
 }
 
 function home() {
-  const total = LESSON.length;
-  const done = state.step >= total;
+  if (lessonDue()) openLesson(state.lesson + 1);
+  const total = lessonSize();
+  // A repeat that has not gone past its first exercise is still a finished lesson.
+  const done = state.step >= total || (state.doneOn !== null && state.step === 0);
   const started = state.step > 0 && !done;
   setLevel('cover');
   Sound.page();
@@ -205,9 +236,9 @@ function home() {
     el('button', { class: 'gear', 'aria-label': 'Настройки. Уровень ' + state.level, onclick: openSettings }, glyph('gear'), 'Уровень ' + state.level),
     el('div', { class: 'cover' },
       mascot(),
-      el('p', { class: 'issue' }, 'Опыты · выпуск 1'),
-      el('h1', {}, 'Урок 1 из 7'),
-      issueBar(done ? 1 : 0),
+      el('p', { class: 'issue' }, NAME + ' · выпуск ' + issueNo()),
+      el('h1', {}, 'Урок ' + lessonNo() + ' из ' + IN_ISSUE),
+      issueBar(lessonNo() - (state.doneOn === null ? 1 : 0)),
       done
         ? el('p', {}, 'Урок на сегодня сделан. Следующий завтра.')
         : el('p', {}, started ? 'Сделано упражнений: ' + state.step + ' из ' + total + '.' : 'В уроке ' + COUNT_WORDS[total] + ' упражнений. Около\u00a015\u00a0минут.'),
@@ -257,7 +288,7 @@ function whereLine(ex, step) {
     : lessonBar(step);
 }
 
-function lessonIntro() { intro(LESSON[state.step], state.step); }
+function lessonIntro() { intro(plan()[state.step], state.step); }
 
 // step === null means the exercise was opened from the catalog.
 // The exercise opens at once. The first time a type comes up, the rule and a sample lie on top of it in a dialog.
@@ -345,6 +376,17 @@ function openHelp(ex, actions) {
   });
 }
 
+// For the lab only: any lesson at once, without waiting for tomorrow.
+function lessonJump(changed) {
+  const name = el('p', { class: 'jump-name', role: 'status' });
+  const back = el('button', { class: 'btn', onclick: () => go(-1) }, 'Прошлый урок');
+  const paint = () => { name.textContent = 'Выпуск ' + issueNo() + ', урок ' + lessonNo(); back.disabled = state.lesson === 0; };
+  const go = (d) => { openLesson(state.lesson + d); changed(); paint(); };
+  paint();
+  return el('div', { class: 'jump' }, name, el('p', { class: 'hint' }, 'Только для опытов: урок начнётся сначала.'),
+    el('div', { class: 'jump-ways' }, back, el('button', { class: 'btn', onclick: () => go(1) }, 'Следующий урок')));
+}
+
 // The level is a setting for testing: later the app will choose it by itself (docs/backlog.md).
 function openSettings() {
   const box = el('div', { class: 'levels', role: 'radiogroup', 'aria-label': 'Уровень упражнений' });
@@ -353,11 +395,13 @@ function openSettings() {
     onclick: () => { state.level = n; save(); paint(); },
   }, el('span', { class: 'num' }, n), el('span', {}, name), state.level === n ? glyph('check') : null)));
   paint();
+  let jumped = false;
   openSheet({
     title: 'Уровень',
-    body: [el('p', { class: 'rule' }, 'Для всех упражнений, и в уроке тоже.'), box],
+    body: [el('p', { class: 'rule' }, 'Для всех упражнений, и в уроке тоже.'), box, CAN_JUMP ? lessonJump(() => { jumped = true; }) : null],
     main: 'Готово',
     done() {
+      if (jumped) return home();
       const gear = app.querySelector('.gear');
       if (!gear) return;
       gear.lastChild.textContent = 'Уровень ' + state.level;
@@ -381,7 +425,7 @@ function run(id, step, ask, listed) {
     if (inLesson) {
       state.step = step + 1;
       save();
-      if (state.step >= LESSON.length) lessonDone(); else lessonIntro();
+      if (state.step >= lessonSize()) { state.doneOn = today(); save(); lessonDone(); } else lessonIntro();
     } else {
       save();
       catalog();
@@ -434,9 +478,9 @@ function lessonDone() {
   show(
     el('div', { class: 'cover' },
       mascot(),
-      el('p', { class: 'issue' }, 'Опыты · выпуск 1'),
-      el('h1', {}, 'Урок 1 сделан'),
-      issueBar(1),
+      el('p', { class: 'issue' }, NAME + ' · выпуск ' + issueNo()),
+      el('h1', {}, 'Урок ' + lessonNo() + ' сделан'),
+      issueBar(lessonNo()),
       el('p', {}, 'Следующий урок завтра.'),
       el('div', { class: 'wavy' }),
       sections(),

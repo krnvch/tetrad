@@ -606,6 +606,10 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .gear .glyph { width: 1.45em; height: 1.45em; }
 .gear + .cover { margin-top: 2.6rem; }
 .levels { margin-bottom: 0.4rem; }
+.jump { margin-top: 1rem; padding-top: 1rem; border-top: 2px solid var(--hair); }
+.jump-name { font-weight: 700; margin: 0; }
+.jump-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-top: 0.6rem; }
+.jump-ways .btn { margin: 0; }
 .btn.level { display: flex; align-items: center; gap: 0.8rem; border-radius: var(--r-m); text-align: left; }
 .btn.level[aria-checked="true"] { border-color: var(--blue); background: var(--blue-bg); color: var(--blue-ink); font-weight: 600; }
 .btn.level .glyph { margin-left: auto; width: 1.6em; height: 1.6em; stroke-width: 3; }
