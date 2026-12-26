@@ -889,6 +889,50 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .cross .mark { display: flex; align-items: center; justify-content: center; line-height: 1; font-size: 1em; color: var(--ink); }
 .cross .mark .op svg { stroke-width: 13; }
 
+/* ---------- mahjong with a tray, a crossword from a wheel ---------- */
+
+.heap { --rows: 4; position: relative; margin: 0.9rem auto 0.7rem; width: min(100%, max(16rem, (100vh - 22.9rem) * 5 / var(--rows))); width: min(100%, max(16rem, (100dvh - 22.9rem) * 5 / var(--rows))); aspect-ratio: 5 / var(--rows); }
+.heap.five { --rows: 5; }
+.ptile { display: flex; align-items: center; justify-content: center; padding: 0; border: 2px solid var(--line); border-radius: 0.7rem; background: var(--card); color: var(--ink); font-size: min(2.1rem, 9.5vw); line-height: 1; opacity: 1; box-shadow: 0 5px 0 #8490A3; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.heap .ptile {
+  position: absolute;
+  z-index: calc(1 + var(--z) * 2);
+  left: calc(var(--x) * 20%);
+  top: calc(var(--y) * 100% / var(--rows) - var(--z) * 5px);
+  width: calc(20% - 4px);
+  height: calc(100% / var(--rows) - 8px);
+  box-shadow: 0 5px 0 #8490A3, 0 9px 12px rgba(11, 26, 48, calc(0.12 + var(--z) * 0.12));
+}
+/* Covered ones stay readable: planning what lies below is the game. */
+.ptile.under { background: #CDD5E1; }
+.ptile.under span { opacity: 0.6; }
+.ptile.lit { border-color: var(--blue); box-shadow: 0 5px 0 var(--blue), 0 0 0 4px var(--blue-bg); }
+.ptile.won { border-color: var(--good); background: var(--good-bg); box-shadow: 0 5px 0 var(--good); }
+.rack { display: grid; grid-template-columns: repeat(4, 3.6rem); justify-content: center; gap: 0.5rem; width: fit-content; margin: 0.2rem auto 0; padding: 0.45rem 0.55rem 0.7rem; border-radius: var(--r-m); background: #DDE4EE; }
+.rack .ptile, .rack .pair { position: relative; z-index: 9; width: 100%; height: 3.3rem; }
+.rack .pair .ptile { position: absolute; inset: 0; }
+.rack .pair { animation: pair-off 0.24s 0.28s ease-in both; }
+@keyframes pair-off { to { opacity: 0; transform: scale(0.8); } }
+.hole { height: 3.3rem; border: 2px dashed var(--line); border-radius: 0.7rem; }
+
+.weave { --size: min(2.6rem, (100vw - 4.2rem) / var(--cols), max(1.8rem, (100vh - 30.4rem) / var(--rows))); --size: min(2.6rem, (100vw - 4.2rem) / var(--cols), max(1.8rem, (100dvh - 30.4rem) / var(--rows))); display: grid; grid-template-columns: repeat(var(--cols), var(--size)); grid-auto-rows: var(--size); justify-content: center; margin: 0.2rem 0 0.3rem; }
+.xcell { display: flex; align-items: center; justify-content: center; margin: 1.5px; border: 2px solid var(--line); border-radius: 0.4rem; background: var(--fill); font-size: calc(var(--size) * 0.62); font-weight: 700; line-height: 1; color: var(--ink); }
+.xcell.open { border-color: var(--blue); background: var(--blue-bg); }
+.spelled { min-height: 2.3rem; margin: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: var(--t1); line-height: 1.2; color: var(--ink-2); }
+.spelled.live { font-size: 1.7rem; font-weight: 700; letter-spacing: 0.06em; color: var(--blue-ink); }
+.spelled.says { font-weight: 600; color: var(--ink); }
+.wheel { position: relative; width: clamp(12.8rem, 100vh - 33.2rem, 17rem); width: clamp(12.8rem, 100dvh - 33.2rem, 17rem); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; background: var(--fill); touch-action: none; -webkit-user-select: none; user-select: none; }
+.wkey { position: absolute; width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem; padding: 0; border: var(--edge-s) solid var(--line); border-radius: 50%; background: var(--card); color: var(--ink); font-size: 1.75rem; font-weight: 700; line-height: 1; touch-action: none; }
+.wkey.on { border-color: var(--blue); background: var(--blue); color: #fff; }
+.wmix { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-height: 48px; padding: 0 0.3rem; border: 0; background: none; color: var(--ink-2); font-size: 1.05rem; font-weight: 500; text-decoration: underline; text-underline-offset: 0.25em; }
+.wmix.away { visibility: hidden; }
+@media (pointer: fine) and (min-width: 700px) {
+  .weave { --size: min(2.6rem, max(1.8rem, (100vh - 31.2rem) / var(--rows))); }
+  .heap { width: min(100%, max(16rem, (100vh - 23.7rem) * 5 / var(--rows))); }
+}
+.thread { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.thread polyline { fill: none; stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
 /* ---------- a phone with the browser bars visible: tighter gaps, digits in two rows ---------- */
 
 @media (max-height: 800px) {
