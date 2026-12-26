@@ -1,23 +1,23 @@
 'use strict';
 
 /* Память: faces and names. The faces are old paintings from an open museum collection (faces/CREDITS.md);
-   names and facts are made up. A person is always the same: face, name and one fact go together. */
+   names and facts are made up. A name fits the country and the time of its painting, and all begin with different letters. A person is always the same: face, name and one fact go together. */
 
 const PEOPLE = [
-  { name: 'Вера', she: true, fact: 'выращивает розы', face: 435688 },
-  { name: 'Мария', she: true, fact: 'рисует море', face: 436910 },
-  { name: 'Нина', she: true, fact: 'играет на скрипке', face: 437205 },
-  { name: 'Ольга', she: true, fact: 'печёт пироги', face: 437324 },
-  { name: 'Софья', she: true, fact: 'поёт в хоре', face: 436582 },
-  { name: 'Анна', she: true, fact: 'вяжет шарфы', face: 435597 },
-  { name: 'Ева', she: true, fact: 'варит варенье', face: 435689 },
-  { name: 'Павел', fact: 'ловит рыбу', face: 436260 },
-  { name: 'Илья', fact: 'режет по дереву', face: 435664 },
-  { name: 'Лев', fact: 'держит пчёл', face: 437055 },
-  { name: 'Антон', fact: 'собирает грибы', face: 435581 },
-  { name: 'Марк', fact: 'чинит часы', face: 437734 },
-  { name: 'Виктор', fact: 'играет в шахматы', face: 435687 },
-  { name: 'Максим', fact: 'сажает яблони', face: 437236 },
+  { name: 'Жозефина', she: true, fact: 'выращивает розы', face: 435688 },
+  { name: 'Лючия', she: true, fact: 'рисует море', face: 436910 },
+  { name: 'Катарина', she: true, fact: 'играет на скрипке', face: 437205 },
+  { name: 'Марта', she: true, fact: 'печёт пироги', face: 437324 },
+  { name: 'Тереза', she: true, fact: 'поёт в хоре', face: 436582 },
+  { name: 'Гертруда', she: true, fact: 'вяжет шарфы', face: 435597 },
+  { name: 'Эльза', she: true, fact: 'варит варенье', face: 435689 },
+  { name: 'Якоб', fact: 'ловит рыбу', face: 436260 },
+  { name: 'Бруно', fact: 'режет по дереву', face: 435664 },
+  { name: 'Петер', fact: 'держит пчёл', face: 437055 },
+  { name: 'Сандро', fact: 'собирает грибы', face: 435581 },
+  { name: 'Диего', fact: 'чинит часы', face: 437734 },
+  { name: 'Анри', fact: 'играет в шахматы', face: 435687 },
+  { name: 'Виллем', fact: 'сажает яблони', face: 437236 },
 ];
 
 // FACE_DATA holds the pictures in the one-file build.
