@@ -735,6 +735,9 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .means { width: 100%; padding-top: 0.45rem; border-top: 2px solid var(--line); font-weight: 700; text-align: center; }
 .symbols { display: flex; align-items: center; justify-content: center; gap: 0.3em; line-height: 1; margin: 0.8rem 0; }
 .symbols .symbol { width: 0.82em; height: 0.82em; }
+.decoded { display: grid; align-items: center; justify-items: center; gap: 0.35rem 0.55rem; width: fit-content; margin: 0.6rem 0 0.2rem; font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: var(--ink); }
+.decoded .symbol { width: 0.85em; height: 0.85em; }
+.decoded b { color: var(--blue-ink); }
 .keycase .symbol { width: 1.05em; height: 1.05em; vertical-align: -0.17em; }
 
 /* ---------- a word against a picture ---------- */

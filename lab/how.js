@@ -261,11 +261,11 @@ how('better',
   });
 
 how('linksum',
-  () => ['Нажимайте на соседние числа или ведите по ним пальцем.', 'Можно вбок, вверх, вниз и наискосок.', 'Должно выйти ровно ' + byLevel(10, 15, 20) + '.'],
+  () => ['Нажимайте на соседние числа или ведите по ним пальцем.', 'Можно вбок, вверх, вниз и наискосок.', 'Нужно ' + byLevel('три числа', 'четыре числа', 'пять чисел') + '. Вместе ровно ' + byLevel(12, 16, 20) + '.'],
   () => {
     const wire = svgEl('svg', { viewBox: '0 0 2 2', class: 'wire', 'aria-hidden': 'true' });
     wire.append(svgEl('polyline', { points: '0.5,0.5 1.5,1.5 1.5,0.5' }));
-    return [el('div', { class: 'links mini' }, wire, [[3, 1], [2, 1], [9, 0], [7, 1]].map(([v, on]) => el('div', { class: 'spot' }, el('div', { class: 'cell' + (on ? ' on' : '') }, v)))), 'Нужно 12', '3 + 7 + 2 = 12'];
+    return [el('div', { class: 'links mini' }, wire, [[3, 1], [2, 1], [9, 0], [7, 1]].map(([v, on]) => el('div', { class: 'spot' }, el('div', { class: 'cell' + (on ? ' on' : '') }, v)))), 'Нужно 12 из трёх чисел', '3 + 7 + 2 = 12'];
   }, { side: true });
 
 how('magic',

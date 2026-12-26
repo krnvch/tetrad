@@ -99,52 +99,44 @@ const LINK = 4;   // cells in a row
 const TOUCH = Array.from({ length: LINK * LINK }, (_, k) => Array.from({ length: LINK * LINK }, (_, j) => j)
   .filter((j) => j !== k && Math.abs(j % LINK - k % LINK) < 2 && Math.abs(Math.floor(j / LINK) - Math.floor(k / LINK)) < 2));
 
-// The shortest way to go on from this path to the sum, or null.
-function linkWay(field, target, path) {
-  const have = path.reduce((s, k) => s + field[k], 0);
-  if (have === target && path.length > 1) return path;
-  for (let len = path.length + 1; len <= 9; len++) {
-    const found = (function go(way, sum) {
-      if (way.length === len) return sum === target ? way : null;
-      const from = way.length ? TOUCH[way[way.length - 1]] : shuffle([...field.keys()]);
-      for (const k of from) {
-        if (way.includes(k) || sum + field[k] > target) continue;
-        const r = go(way.concat(k), sum + field[k]);
-        if (r) return r;
-      }
-      return null;
-    })(path, have);
-    if (found) return found;
-  }
-  return null;
+// A way of exactly len numbers from this path to the sum, or null.
+function linkWay(field, target, len, path) {
+  return (function go(way, sum) {
+    if (way.length === len) return sum === target ? way : null;
+    for (const k of way.length ? shuffle(TOUCH[way[way.length - 1]]) : shuffle([...field.keys()])) {
+      if (way.includes(k) || sum + field[k] > target - (len - way.length - 1)) continue;
+      const r = go(way.concat(k), sum + field[k]);
+      if (r) return r;
+    }
+    return null;
+  })(path, path.reduce((s, k) => s + field[k], 0));
 }
-// Different sets of cells that give the sum, no more than cap.
-function countLinks(field, target, cap) {
+// Different sets of len cells that give the sum, no more than cap.
+function countLinks(field, target, len, cap) {
   const seen = new Set();
   for (const k of field.keys()) {
     (function go(way, sum) {
       if (seen.size >= cap) return;
-      if (sum === target) { seen.add(way.slice().sort((a, b) => a - b).join()); return; }
-      if (way.length > 5) return;
+      if (way.length === len) { if (sum === target) seen.add(way.slice().sort((a, b) => a - b).join()); return; }
       for (const j of TOUCH[way[way.length - 1]]) if (!way.includes(j) && sum + field[j] <= target) go(way.concat(j), sum + field[j]);
     })([k], field[k]);
   }
   return seen.size;
 }
 // Fills the empty places so that there is always a choice of ways.
-function fillLinks(field, target) {
+function fillLinks(field, target, len) {
   for (;;) {
     const f = field.map((v) => v || rnd(1, 9));
-    if (countLinks(f, target, 6) >= 6 && uniq(f).length > 5) return f;
+    if (countLinks(f, target, len, 6) >= 6 && uniq(f).length > 5) return f;
   }
 }
 
 register({
   id: 'linksum', domain: 'Счёт', title: 'Соедините числа', isNew: true,
-  intro: 'Соедините соседние числа так, чтобы вышла нужная сумма.',
+  intro: 'Соедините несколько соседних чисел так, чтобы вышла нужная сумма.',
   run(ctx) {
-    const target = byLevel(10, 15, 20), total = 5;
-    let n = 0, field = fillLinks(Array(LINK * LINK).fill(0), target), born = [];
+    const len = byLevel(3, 4, 5), target = len * 4, total = 5, many = len + (len < 5 ? ' числа' : ' чисел');
+    let n = 0, field = fillLinks(Array(LINK * LINK).fill(0), target, len), born = [];
     next();
     function next() {
       if (n >= total) return ctx.finish();
@@ -156,12 +148,16 @@ register({
       function sum() { return path.reduce((s, k) => s + field[k], 0); }
       // Adds a cell to the path. Says why when it does not fit.
       function add(k) {
-        const end = path[path.length - 1], s = sum();
+        const end = path[path.length - 1], s = sum(), now = s + field[k], left = len - path.length - 1;
         msg = '';
         if (path.length && !TOUCH[end].includes(k)) { msg = 'Нажимайте на соседнее число.'; return; }
-        if (s + field[k] > target) { msg = s + ' + ' + field[k] + ' = ' + (s + field[k]) + '. Это больше ' + target + '.'; return; }
+        // A number that cannot lead to the sum is not taken, and the screen says why.
+        if (now > target) msg = s + ' + ' + field[k] + ' = ' + now + '. Это больше ' + target + '.';
+        else if (!left && now < target) msg = s + ' + ' + field[k] + ' = ' + now + '. Это меньше ' + target + '.';
+        else if (now > target - left) msg = 'Рано: уже ' + now + ', а чисел нужно ' + len + '.';
+        if (msg) return;
         path = path.concat(k);
-        if (sum() === target) done = true;
+        done = path.length === len;
       }
       function tap(k) {
         const at = path.indexOf(k), now = performance.now();
@@ -176,12 +172,12 @@ register({
       function update() { if (done) draw(); else paint(); }
 
       function hint() {
-        let kept = path, way = linkWay(field, target, kept);
-        while (!way) { kept = kept.slice(0, -1); way = linkWay(field, target, kept); }
+        let kept = path, way = linkWay(field, target, len, kept);
+        while (!way) { kept = kept.slice(0, -1); way = linkWay(field, target, len, kept); }
         const back = kept.length < path.length, k = way[kept.length];
         path = way.slice(0, kept.length + 1);
         msg = '';
-        done = sum() === target;
+        done = path.length === len;
         clue = clueBox(back ? 'Так ' + target + ' не выйдет. Вот другой шаг.' : path.length === 1 ? 'Начните отсюда.' : 'Вот следующее число.');
         draw();
         Motion.swell(app.querySelectorAll('.links .cell')[k], 60);
@@ -196,11 +192,11 @@ register({
           c.setAttribute('aria-label', field[k] + (at !== -1 ? ', выбрано' : ''));
         });
         line.setAttribute('points', path.map((k) => (k % LINK + 0.5) + ',' + (Math.floor(k / LINK) + 0.5)).join(' '));
-        text.replaceChildren(...(path.length ? [textNode(path.map((k) => field[k]).join(' + ') + (path.length > 1 ? ' = ' : ' + …')), path.length > 1 ? el('b', {}, sum()) : ''] : [el('span', { class: 'quiet' }, '? + ? + … = ' + target)]));
+        text.replaceChildren(...Array.from({ length: len }, (_, i) => [i ? ' + ' : '', i < path.length ? String(field[path[i]]) : el('span', { class: 'quiet' }, '?')]).flat(), ' = ', el('b', {}, target));
         if (back) back.disabled = !path.length;
         if (!info) return;
         info.className = msg ? 'note miss' : 'hint';
-        info.replaceChildren(textNode(msg || (!path.length ? 'Соседнее — рядом или наискосок.' : 'Осталось набрать ' + (target - sum()) + '.')));
+        info.replaceChildren(textNode(msg || (!path.length ? 'Соседнее — рядом или наискосок.' : 'Осталось набрать ' + (target - sum()) + (len - path.length > 1 ? '. Чисел: ' + (len - path.length) + '.' : ' одним числом.'))));
         if (msg && info.dataset.said !== msg) Motion.appear(info, 0, 0, 4);
         info.dataset.said = msg;
       }
@@ -254,14 +250,14 @@ register({
         refs = { cells, line, text, info, back };
         paint();
         show(
-          ctx.head('Соберите ' + target + ' из соседних чисел.', done ? null : { hint, solve: () => { path = linkWay(field, target, []); solved = done = true; msg = ''; clue = null; draw(); } }),
+          ctx.head('Соедините ' + many + ': вместе ' + target + '.', done ? null : { hint, solve: () => { path = linkWay(field, target, len, []); solved = done = true; msg = ''; clue = null; draw(); } }),
           counter(n, total, 'Сумма'),
           text, board,
           done ? (solved ? solution('Вот одна из таких сумм.') : feedback(true, 'Верно. Вышло ровно ' + target + '.')) : clue || info,
           el('div', { class: 'spacer' }),
           done ? el('button', {
             class: 'btn primary',
-            onclick: () => { born = path; field = fillLinks(field.map((v, k) => (path.includes(k) ? 0 : v)), target); n++; next(); },
+            onclick: () => { born = path; field = fillLinks(field.map((v, k) => (path.includes(k) ? 0 : v)), target, len); n++; next(); },
           }, 'Дальше') : back,
         );
         if (!done) drag(board);

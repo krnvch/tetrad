@@ -49,6 +49,14 @@ function keyTable(key) {
     Object.entries(key).map(([o, s]) => el('div', { class: 'keycell' }, symbol(s), el('span', { class: 'means' }, o))));
 }
 
+// The sum as it was and, right under it, the same sum with signs: each sign stands below its symbol.
+function decoded(key, nums, ops, answer) {
+  const line = (sign) => nums.flatMap((v, i) => (i ? [sign(ops[i - 1]), el('span', {}, v)] : [el('span', {}, v)]));
+  return el('div', { class: 'decoded', style: 'grid-template-columns: repeat(' + (nums.length * 2) + ', auto) 1fr', role: 'img', 'aria-label': spell(nums, ops) + ' = ' + answer },
+    line((o) => symbol(key[o])), el('span', {}, '='), el('span'),
+    line((o) => el('b', {}, o)), el('span', {}, '='), el('span', { class: 'result' }, answer));
+}
+
 // Every sign comes up about equally often.
 function symbolSums(key, count) {
   const two = state.level > 1, first = shuffle(Array.from({ length: count }, (_, i) => OPS[i % 3]));
@@ -64,7 +72,7 @@ function symbolSums(key, count) {
       prompt: () => el('div', {}, keyTable(key), row()),
       answer,
       tip: 'значит, ' + spell(nums, ops) + '.',
-      why: ops.length > 1 ? spell(nums, ops) + ' = ' + answer + '. ' + explainSigns(nums, ops) : spell(nums, ops) + ' = ' + answer + '.',
+      why: [decoded(key, nums, ops, answer), ops.length > 1 ? explainSigns(nums, ops).replace(/(\d) ([+−×=]) (?=\d)/g, '$1\u00a0$2\u00a0') : null],
     };
   });
 }
