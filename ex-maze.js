@@ -30,12 +30,25 @@ function mazeWay(open, from, to) {
     for (const d of open[c]) if (!prev.has(d)) { prev.set(d, c); queue.push(d); }
   }
   const way = [];
+  if (!prev.has(to)) return [];
   for (let c = to; c !== null; c = prev.get(c)) way.unshift(c);
   return way;
 }
 
+// Off the way: how far one can walk into the deepest dead end.
+function deadEnd(open, way) {
+  const far = new Map(way.map((c) => [c, 0])), queue = way.slice();
+  let max = 0;
+  while (queue.length) { const c = queue.shift(); for (const d of open[c]) if (!far.has(d)) { far.set(d, far.get(c) + 1); max = Math.max(max, far.get(d)); queue.push(d); } }
+  return max;
+}
 // The way must wind enough to be interesting, but not fill the whole field.
-function makeMaze(size) {
+// hard: the longest way with the deepest dead ends out of many mazes. The cells stay as large as a finger needs.
+function makeMaze(size, hard) {
+  if (hard) {
+    return Array.from({ length: 120 }, () => { const open = carveMaze(size), way = mazeWay(open, 0, size * size - 1); return { size, open, way }; })
+      .map((m) => [m, m.way.length > size * size * 0.7 ? 0 : m.way.length + 2 * deadEnd(m.open, m.way)]).sort((a, b) => b[1] - a[1])[0][0];
+  }
   let open, way;
   for (let k = 0; k < 200; k++) {
     open = carveMaze(size);
@@ -43,6 +56,22 @@ function makeMaze(size) {
     if (way.length >= size * 2 + 2 && way.length <= size * size * 0.6) break;
   }
   return { size, open, way };
+}
+
+// Three ways in on the left, only one of them leads to the way out. The cells stay as large as before.
+function makeGates(size) {
+  for (;;) {
+    const m = makeMaze(size, true), goal = size * size - 1, gates = [0, size * (size >> 1), size * (size - 1)], real = pick(gates), way = mazeWay(m.open, real, goal);
+    let ok = way.length >= size * 2 + 2 && !gates.some((g) => g !== real && way.includes(g));
+    for (const g of gates) {
+      if (g === real || !ok) continue;
+      const w = mazeWay(m.open, g, goal), at = w.findIndex((c) => way.includes(c));
+      if (at < 1) continue;   // cut off already
+      m.open[w[at]].delete(w[at - 1]); m.open[w[at - 1]].delete(w[at]);
+      ok = deadEnd(m.open, [g]) >= size;   // a false way is worth walking
+    }
+    if (ok && gates.every((g) => g === real || !mazeWay(m.open, g, goal).length)) return Object.assign(m, { way, gates });
+  }
 }
 
 const mazeStep = (m) => (MAZE_U - 2 * MAZE_PAD) / m.size;
@@ -74,13 +103,20 @@ function paintMaze(canvas, m, path, tip) {
   c.stroke();
   // Finish: a ring. Start: a dot.
   const r = Math.min(12, s * 0.27);
-  const [ex, ey] = mazePoint(m, n * n - 1), [sx0, sy0] = mazePoint(m, 0);
+  const [ex, ey] = mazePoint(m, n * n - 1);
   c.beginPath(); c.arc(ex, ey, r, 0, 2 * Math.PI);
   c.lineWidth = 4; c.strokeStyle = DRAW_COLORS.accent;
   c.fillStyle = path[path.length - 1] === n * n - 1 ? DRAW_COLORS.accent : DRAW_COLORS.paper;
   c.fill(); c.stroke();
-  c.beginPath(); c.arc(sx0, sy0, r, 0, 2 * Math.PI);
-  c.fillStyle = DRAW_COLORS.accent; c.fill();
+  (m.gates || [0]).forEach((g) => { const [x, y] = mazePoint(m, g); c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fillStyle = DRAW_COLORS.accent; c.fill(); });
+  // The end of the line is a large dot: it is seen from under the finger, and this is where to go on from.
+  const end = path[path.length - 1];
+  if (path.length > 1 && end !== n * n - 1) {
+    const [x, y] = mazePoint(m, end);
+    c.beginPath(); c.arc(x, y, s * 0.33, 0, 2 * Math.PI);
+    c.fillStyle = DRAW_COLORS.accent; c.fill();
+    c.lineWidth = 3; c.strokeStyle = DRAW_COLORS.paper; c.stroke();
+  }
 }
 
 function mazeSample() {
@@ -94,19 +130,19 @@ register({
   id: 'maze', domain: 'Рука', title: 'Лабиринт',
   intro: 'Проведите пальцем дорогу к выходу.',
   run(ctx) {
-    const sizes = byLevel([5, 6, 6], [7, 7], [8, 8]);
+    const sizes = byLevel([6, 7], [8, 8], [8, 8]);
     let n = 0;
     next();
 
     function next() {
       if (n >= sizes.length) return ctx.finish();
-      const m = makeMaze(sizes[n]);
+      const m = state.level > 3 ? makeGates(sizes[n]) : makeMaze(sizes[n], state.level === 3), home = (m.gates || [0])[0];
       const goal = m.size * m.size - 1;
       const canvas = el('canvas', { class: 'drawpad maze', width: DRAW_PX, height: DRAW_PX, role: 'img', 'aria-label': 'Лабиринт' });
-      const eraseBtn = el('button', { class: 'btn', onclick: () => { stop(); path = [0]; tip = null; draw(); } }, 'Стереть всё');
-      let path = [0], tip = null, finger = null, last = null, done = false, solved = false, stop = () => {};
+      const wipe = wiper({ isEmpty: () => path.length < 2, keep: () => path, clear() { stop(); path = [home]; tip = null; draw(); }, restore(k) { path = k; draw(); } });
+      let path = [home], tip = null, finger = null, last = null, held = null, done = false, solved = false, stop = () => {};
 
-      function paint() { paintMaze(canvas, m, path, tip); eraseBtn.disabled = path.length < 2; }
+      function paint() { paintMaze(canvas, m, path, tip); wipe(); }
 
       function point(e) {
         const r = canvas.getBoundingClientRect();
@@ -119,6 +155,7 @@ register({
         const s = mazeStep(m), a = Math.floor((x - MAZE_PAD) / s), b = Math.floor((y - MAZE_PAD) / s);
         return a < 0 || b < 0 || a >= m.size || b >= m.size ? -1 : b * m.size + a;
       }
+      const near = (p) => { const e = mazePoint(m, path[path.length - 1]); return Math.hypot(e[0] - p[0], e[1] - p[1]) < mazeStep(m) * 1.6; };
       function visit(c) {
         if (c < 0) return;
         const at = path.indexOf(c), end = path[path.length - 1];
@@ -127,6 +164,14 @@ register({
         // A finger that cuts a corner: go through the cell between, if there is a way.
         const via = [...m.open[end]].find((d) => m.open[d].has(c) && !path.includes(d));
         if (via !== undefined) path.push(via, c);
+      }
+      // A new touch goes on from the end of the line. It never erases: only a finger that is led back does (note 94).
+      function touch(p) {
+        const c = cellAt(p);
+        if (c < 0 || path.includes(c)) return;
+        if (m.gates && m.gates.includes(c)) { path = [c]; tip = null; return; }   // another way in
+        const way = mazeWay(m.open, path[path.length - 1], c);
+        if (way.length && way.length <= 4 && way.slice(1).every((x) => !path.includes(x))) path.push(...way.slice(1));
       }
       // Small steps, so a fast finger does not jump over cells.
       function follow(p) {
@@ -145,23 +190,31 @@ register({
         try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* synthetic events have no capture */ }
         finger = e.pointerId; last = null;
         Sound.penDown(e.clientX, e.clientY);
-        follow(point(e)); paint(); check();
+        held = point(e); touch(held); paint(); check();
       });
       canvas.addEventListener('pointermove', (e) => {
         if (done || e.pointerId !== finger) return;
         e.preventDefault();
         const batch = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
-        for (const ev of batch.length ? batch : [e]) follow(point(ev));
+        for (const ev of batch.length ? batch : [e]) {
+          const p = point(ev);
+          if (held) {   // a trembling finger that stands still is not a line
+            if (Math.hypot(p[0] - held[0], p[1] - held[1]) < mazeStep(m) * 0.35) continue;
+            last = near(held) ? mazePoint(m, path[path.length - 1]) : held;
+            held = null;
+          }
+          follow(p);
+        }
         Sound.penMove(e.clientX, e.clientY);
         paint(); check();
       });
-      const release = (e) => { if (e.pointerId === finger) { finger = null; last = null; Sound.penUp(); } };
+      const release = (e) => { if (e.pointerId === finger) { finger = null; last = null; held = null; Sound.penUp(); } };
       canvas.addEventListener('pointerup', release);
       canvas.addEventListener('pointercancel', release);
 
       function check() {
         if (path[path.length - 1] !== goal) return;
-        done = true; finger = null; tip = null;
+        done = true; finger = null; held = null; tip = null;
         Sound.penUp();
         draw();
       }
@@ -169,6 +222,7 @@ register({
       // Show the next part of the way from where the line left it.
       function hint() {
         let k = 0;
+        if (path[0] !== m.way[0]) path = [m.way[0]];
         while (k + 1 < path.length && path[k + 1] === m.way[k + 1]) k++;
         path = path.slice(0, k + 1);
         const part = m.way.slice(k, k + 5);
@@ -190,13 +244,13 @@ register({
         paint();
         canvas.classList.toggle('locked', done);
         show(
-          ctx.head('Найдите дорогу к выходу.', done ? null : { hint, solve: () => { path = m.way.slice(); solved = true; done = true; tip = null; draw(); trail(m.way, 1800, (p) => paintMaze(canvas, m, p, null)); } }),
+          ctx.head(m.gates ? 'Какой вход ведёт к выходу?' : 'Найдите дорогу к выходу.', done ? null : { hint, solve: () => { path = m.way.slice(); solved = true; done = true; tip = null; draw(); trail(m.way, 1800, (p) => paintMaze(canvas, m, p, null)); } }),
           counter(n, sizes.length, 'Лабиринт'),
           canvas,
           done ? (solved ? solution('Вот дорога к выходу.') : feedback(true, 'Выход найден.'))
-            : tip ? clueBox('Голубым показано, куда идти дальше.') : hintLine(n === 0 && 'Ведите от синей точки до кружка.'),
+            : tip ? clueBox('Голубым показано, куда идти дальше.') : hintLine(m.gates ? 'Начните от любой синей точки. Верная одна.' : 'Палец можно отрывать. Продолжайте с крупной точки.'),
           el('div', { class: 'spacer' }),
-          done ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше') : eraseBtn,
+          done ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше') : wipe(),
         );
       }
 

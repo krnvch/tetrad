@@ -15,8 +15,8 @@ const GLYPHS = {
   cross: 'M7 7L17 17M17 7L7 17',
   arrow: 'M5 12H18.5M13 6L19 12L13 18',
   gear: 'M4 7H11M17 7H20M4 17H7M13 17H20M17 7A3 3 0 1 1 11 7A3 3 0 1 1 17 7M13 17A3 3 0 1 1 7 17A3 3 0 1 1 13 17',
+  undo: 'M9 5.5L4.5 10L9 14.5M5 10H14.2A4.9 4.9 0 0 1 14.2 19.8H10',
   back: 'M19 12H5.5M11.5 5.5L5 12L11.5 18.5',
-  bulb: 'M9.2 17.5C9.2 15.4 6.5 14 6.5 10.3A5.5 5.5 0 0 1 17.5 10.3C17.5 14 14.8 15.4 14.8 17.5ZM10 21H14',
 };
 function glyph(name) {
   const s = svgEl('svg', { viewBox: '0 0 24 24', class: 'glyph', 'aria-hidden': 'true' });
@@ -24,18 +24,10 @@ function glyph(name) {
   return s;
 }
 
-// A lamp that is on. The rays are seen only at the moment it lights up.
-function bulb() {
-  const s = glyph('bulb');
-  s.classList.add('bulb');
-  s.append(svgEl('path', { d: 'M12 1.4V-1.2M5.9 3.9L4.1 2.1M18.1 3.9L19.9 2.1M3.3 10H0.8M20.7 10H23.2', class: 'rays', pathLength: 1 }));
-  return s;
-}
-
-// The hint box: a bulb, one sentence, and a picture if there is one.
+// The hint box: Pip winks, one sentence, and a picture if there is one. He keeps still here: a person is thinking.
 function clueBox(text, picture) {
   const box = el('div', { class: 'clue', role: 'status' },
-    el('p', {}, bulb(), el('span', {}, text[0].toUpperCase() + text.slice(1))), picture || null);
+    el('p', {}, pal('wink', true), el('span', {}, text[0].toUpperCase() + text.slice(1))), picture || null);
   box.play = () => { if (picture && picture.play) picture.play(); };
   return box;
 }

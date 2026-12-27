@@ -14,7 +14,7 @@ const Motion = (() => {
   const T = { leave: 140, enter: 380, move: 420, sheet: 460, sheetOut: 280, step: 700 };
   const SHIFT = 32;
   const STILL_PROPS = ['opacity', 'backgroundColor', 'borderColor', 'color', 'offset'];   // what is left with «Reduce Motion» on
-  const BLUE_BG = '#D6E4FF', LINE = '#8490A3', INK = '#0B1A30';
+  const BLUE_BG = 'var(--blue-lit)', LINE = 'var(--line)', INK = 'var(--ink)';
   const FLAT = '0 0 0 rgba(11, 26, 48, 0)', RAISED = '0 14px 24px -6px rgba(11, 26, 48, 0.32)';
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -54,9 +54,9 @@ const Motion = (() => {
   // «No», said quietly.
   const nod = (n) => anim(n, [0, -4, 4, -2, 0].map((x) => ({ transform: 'translateX(' + x + 'px)' })), 320, { ease: 'ease-in-out' });
   // An empty place turns blue: now it is waiting.
-  const wake = (n, delay) => anim(n, [{ backgroundColor: '#fff', borderColor: LINE }, {}], 360, { delay, ease: 'ease' });
+  const wake = (n, delay) => anim(n, [{ backgroundColor: 'var(--card)', borderColor: LINE }, {}], 360, { delay, ease: 'ease' });
   // A button pressed by nobody: the hint shows where to tap.
-  const press = (n) => anim(n, [{ transform: 'none' }, { transform: 'scale(0.94)', backgroundColor: BLUE_BG, borderColor: '#005BFF', offset: 0.3 }, { transform: 'none', backgroundColor: BLUE_BG, borderColor: '#005BFF', offset: 0.6 }, { transform: 'none' }], 700, { ease: 'ease' });
+  const press = (n) => anim(n, [{ transform: 'none' }, { transform: 'scale(0.94)', backgroundColor: BLUE_BG, borderColor: 'var(--blue)', offset: 0.3 }, { transform: 'none', backgroundColor: BLUE_BG, borderColor: 'var(--blue)', offset: 0.6 }, { transform: 'none' }], 700, { ease: 'ease' });
   const draw = (path, ms, delay) => anim(path, [{ strokeDasharray: '1 1', strokeDashoffset: 1, opacity: 0 }, { opacity: 1, offset: 0.05 }, { strokeDasharray: '1 1', strokeDashoffset: 0, opacity: 1 }], ms, { delay, ease: EASE.move });
 
   // Something that is already gone from the page and only has to leave the eye.
@@ -72,7 +72,7 @@ const Motion = (() => {
 
   /* ---------- the difference between two pictures ---------- */
 
-  const CELLS = '.slot, .pcell, .scell, .cell, .mcell, .tile, .mtile, .card, .choices .btn, .answerbox, .word, .found li';
+  const CELLS = '.slot, .pcell, .scell, .cell, .mcell, .tile, .card, .choices .btn, .answerbox, .word, .found li';
   const kind = (n) => (n.tagName === 'LI' ? 'li' : n.classList[0]);
   const GOOD = ['ok', 'right', 'hit', 'okcell', 'matched'];
   const BAD = ['bad', 'wrong', 'nope', 'wrongcell', 'missed'];
@@ -120,7 +120,7 @@ const Motion = (() => {
       steps.forEach((n, i) => {
         if (n.className === was.steps[i]) return;
         const now = n.className === 'now', wasNow = was.steps[i] === 'now';
-        anim(n, [{ backgroundColor: wasNow ? '#005BFF' : '#E1E6EE' }, {}], T.move, { ease: EASE.move });
+        anim(n, [{ backgroundColor: wasNow ? 'var(--blue)' : 'var(--hair)' }, {}], T.move, { ease: EASE.move });
         if (now) anim(n, [{ color: 'transparent' }, {}], T.move, { ease: 'ease' });
         else draw(n.querySelector('path'), 300, 160);
       });
@@ -128,7 +128,7 @@ const Motion = (() => {
     const pips = [...app.querySelectorAll('.pips span')];
     if (pips.length === was.pips.length) {
       pips.forEach((n, i) => {
-        if (n.className !== was.pips[i]) anim(n, [{ backgroundColor: was.pips[i] === 'now' ? '#005BFF' : '#C6CEDA' }, {}], T.move, { ease: 'ease' });
+        if (n.className !== was.pips[i]) anim(n, [{ backgroundColor: was.pips[i] === 'now' ? 'var(--blue)' : 'var(--pip)' }, {}], T.move, { ease: 'ease' });
       });
     }
     const main = app.querySelector('.dock .btn.primary');
@@ -217,12 +217,6 @@ const Motion = (() => {
     const filled = pairs.filter((p) => p.n.textContent && p.n.textContent !== p.b.text);
     const good = pairs.filter((p) => fresh(p, GOOD)), bad = pairs.filter((p) => fresh(p, BAD));
 
-    if (name === 'mtile') {
-      const gone = pairs.filter((p) => fresh(p, ['empty']));
-      if (gone.length === 2) meet(gone.map((p) => p.b));
-      pairs.filter((p) => has(p.b.cls, 'blocked') && !any(p.n.className, ['blocked', 'empty'])).forEach((p) => anim(p.n, [{ backgroundColor: '#CDD5E1' }, {}], 260, { delay: 160, ease: 'ease' }));
-      return;
-    }
     if (name === 'card') {
       pairs.filter((p) => has(p.n.className, 'up') !== has(p.b.cls, 'up')).forEach((p) => {
         anim(p.n, [{ transform: 'perspective(600px) rotateY(90deg)' }, { transform: 'perspective(600px) rotateY(0)' }], 220, { delay: 110 });
@@ -237,22 +231,13 @@ const Motion = (() => {
     good.forEach((p, i) => {
       const d = wait + Math.min(i * 60, 480);
       swell(p.n, d);
-      if (wait) anim(p.n, [{ backgroundColor: '#fff', borderColor: '#8490A3', color: INK }, {}], 200, { delay: d, ease: 'ease' });
+      if (wait) anim(p.n, [{ backgroundColor: 'var(--card)', borderColor: LINE, color: INK }, {}], 200, { delay: d, ease: 'ease' });
     });
-    pairs.filter((p) => fresh(p, ['gone'])).forEach((p, i) => anim(p.n, [{ opacity: 1, transform: 'none', color: '#0B1A30' }, { transform: 'scale(0.97)', offset: 0.4 }, {}], 420, { delay: 200 + i * 220 }));
+    pairs.filter((p) => fresh(p, ['gone'])).forEach((p, i) => anim(p.n, [{ opacity: 1, transform: 'none', color: INK }, { transform: 'scale(0.97)', offset: 0.4 }, {}], 420, { delay: 200 + i * 220 }));
     // A shown solution comes one piece at a time.
     if (filled.length > 1 && !good.length && !bad.length) filled.forEach((p, i) => pop(p.n, 80 + i * Math.min(240, 1600 / filled.length)));
     else if (name === 'slot' && filled.length === 1 && !good.length && !bad.length) anim(filled[0].n, [{ transform: 'scale(0.92)' }, { transform: 'none' }], 180);
     pairs.filter((p) => fresh(p, ['active'])).forEach((p) => wake(p.n, 0));
-  }
-
-  // A found pair of tiles comes together and leaves.
-  function meet([a, b]) {
-    const mid = { x: (a.r.left + b.r.left) / 2, y: (a.r.top + b.r.top) / 2 };
-    for (const t of [a, b]) {
-      const to = 'translate(' + (mid.x - t.r.left) * 0.8 + 'px, ' + (mid.y - t.r.top) * 0.8 + 'px)';
-      ghost(t.n, t.r, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: to, offset: 0.65 }, { opacity: 0, transform: to + ' scale(0.8)' }], 420, EASE.move);
-    }
   }
 
   function verdict(fb) {
@@ -276,9 +261,15 @@ const Motion = (() => {
       appear(li.querySelector('.say'), d + 120, 10);
       if (rail) anim(rail, [{ opacity: 0, transform: 'scaleY(0)' }, { opacity: 1, offset: 0.05 }, { opacity: 1, transform: 'none' }], 520, { delay: d + each - 500, ease: EASE.move });
     });
+    // Places that light up one after another with their lines: a way over a field.
+    box.querySelectorAll('[data-step]').forEach((n) => {
+      const d = start + Number(n.dataset.step) * each + 300;
+      anim(n, [{ backgroundColor: 'var(--card)', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
+      swell(n, d);
+    });
     box.querySelectorAll('.slot.filled, .pcell.ok').forEach((n, i) => {
       const d = steps.length ? start + (i in fills ? fills[i] : steps.length - 1) * each + 480 : start + i * 520;
-      anim(n, [{ color: 'transparent', backgroundColor: '#fff', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
+      anim(n, [{ color: 'transparent', backgroundColor: 'var(--card)', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
       swell(n, d);
     });
   }
@@ -292,14 +283,18 @@ const Motion = (() => {
     v.className = 'veil ' + wasLevel;
     document.body.append(v);
     leave(v, FADE, T.move, { ease: 'ease' });
-    fromSky = wasLevel === 'level-cover';
+    fromSky = wasLevel === 'level-today';
   }
 
   // The page goes dark, the card comes up from the bottom edge and leaves the same way.
   const CLEAR = 'rgba(11, 26, 48, 0)', away = (card) => 'translateY(' + (innerHeight - rectOf(card).top) + 'px)';
+  // Pip comes up from behind a card. He is heavy: no overshoot.
+  const rise = (n, delay) => anim(n, [{ opacity: 0, transform: 'translateY(30%)' }, { opacity: 1, offset: 0.3 }, { transform: 'none' }], 520, { delay });
+
   function sheetIn(sheet, delay) {
     const card = sheet.firstChild, d = delay || 0;
-    anim(sheet, [{ backgroundColor: CLEAR }, {}], T.sheet, { delay: d, ease: 'ease' });
+    anim(sheet, [{ backgroundColor: CLEAR, backdropFilter: 'blur(0)' }, {}], T.sheet, { delay: d, ease: 'ease' });
+    rise(card.querySelector('.pal'), d + 170);
     anim(card, still.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: away(card) }, { transform: 'none' }], T.sheet, { delay: d, ease: EASE.move });
     sample(sheet, d + 420);
   }
@@ -308,15 +303,12 @@ const Motion = (() => {
     sheet.classList.add('closing');
     const card = sheet.firstChild;
     anim(card, still.matches ? FADE : [{ transform: 'none' }, { transform: away(card) }], T.sheetOut, { ease: EASE.move, last: true });
-    leave(sheet, [{}, { backgroundColor: CLEAR }], T.sheetOut, { ease: 'ease' });
+    leave(sheet, [{}, { backgroundColor: CLEAR, backdropFilter: 'blur(0)' }], T.sheetOut, { ease: 'ease' });
     sheetUntil = performance.now() + T.sheetOut * rate;
   }
 
-  function lessonDone() {
-    const m = app.querySelector('.cover .mascot');
-    if (m) { m.style.transformOrigin = '50% 90%'; pop(m, 260, 0.7); }
-    app.querySelectorAll('.badges .badge').forEach((n, i) => pop(n, 520 + i * 70, 0.7));
-    anim(app.querySelector('.lbar .done'), [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 600, { delay: 420, ease: EASE.move });
+  function lessonDone(card) {
+    card.querySelectorAll('.fins > span').forEach((n, i) => pop(n, 520 + i * 70, 0.7));
   }
 
   /* ---------- teaching: one step at a time, slowly ---------- */
@@ -360,30 +352,14 @@ const Motion = (() => {
     swell(to, end);
   }
 
-  // The hint box: the lamp comes down from the word «Подсказка», lights up, and the text follows.
+  // The hint box: Pip comes up from its edge, and the text follows.
   function light(box) {
-    const lamp = box.querySelector('.bulb');
     anim(box, [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], T.enter, { delay: 40 });
-    appear(box.querySelector('p > span'), 240, 0, 6);
-    const link = [...app.querySelectorAll('.topbar .link')].find((n) => n.textContent === 'Подсказка');
-    if (!lamp || !live()) return;
-    let on = 200;
-    if (link && !still.matches) {
-      const c = lamp.cloneNode(true);
-      c.classList.add('off');
-      on = carry([c], rectOf(link), lamp, 'lampfly', 0, 620, {});
-      anim(lamp, [{ opacity: 0 }, { opacity: 0 }], on, { ease: 'linear' });
-    }
-    anim(lamp.querySelector('path'), [{ fill: 'rgba(255, 200, 40, 0)' }, {}], 260, { delay: on, ease: 'ease' });
-    swell(lamp, on);
-    anim(lamp.querySelector('.rays'), [
-      { opacity: 1, strokeDasharray: '1 1', strokeDashoffset: 1 },
-      { opacity: 1, strokeDasharray: '1 1', strokeDashoffset: 0, offset: 0.4 },
-      { opacity: 0, strokeDasharray: '1 1', strokeDashoffset: 0 },
-    ], 900, { delay: on });
+    rise(box.querySelector('.pal'), 120);
+    appear(box.querySelector('p > span:not(.pal)'), 200, 0, 6);
   }
 
-  const tint = (n, delay) => anim(n, [{ backgroundColor: '#fff' }, { backgroundColor: BLUE_BG, offset: 0.25 }, { backgroundColor: BLUE_BG, offset: 0.75 }, {}], 1200, { delay, ease: 'ease' });
+  const tint = (n, delay) => anim(n, [{ backgroundColor: 'var(--card)' }, { backgroundColor: BLUE_BG, offset: 0.25 }, { backgroundColor: BLUE_BG, offset: 0.75 }, {}], 1200, { delay, ease: 'ease' });
 
   // Everything that decides about a cell lights up, then the value appears.
   function sweep(around, to) {
@@ -421,7 +397,7 @@ const Motion = (() => {
   }
 
   return {
-    EASE, T, anim, look, play, appear, pop, swell, draw, verdict, veil, sheetIn, sheetOut, lessonDone, fly, press, sweep, tint, lift, run,
+    EASE, T, anim, look, play, appear, pop, swell, draw, verdict, veil, sheetIn, sheetOut, lessonDone, rise, fly, press, sweep, tint, lift, run,
     back() { back = true; },
     mute(v) { muted = v; },
     slow(v) { rate = v; },   // for checking by eye: Motion.slow(5)

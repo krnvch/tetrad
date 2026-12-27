@@ -57,6 +57,29 @@ function makeSeries(kind) {
     return Object.assign(seriesItem(t, a + 3 * da, 'Здесь два ряда через один. Первый: ' + [a, a + da, a + 2 * da, a + 3 * da].join(', ') + '.', db > 0 ? db : 4),
       { hops: null, tip: 'Смотрите через одно число: это два разных ряда.' });
   }
+  if (kind === 'steps') {   // the step itself doubles
+    const s = rnd(2, 20), k = rnd(1, 3), t = [0, 1, 3, 7, 15].map((x) => s + k * x);
+    return seriesItem(t, s + 31 * k, 'Шаг каждый раз удваивается: плюс ' + [1, 2, 4, 8, 16].map((x) => x * k).join(', плюс ') + '.', 8 * k);
+  }
+  if (kind === 'twice') {   // doubled, and one more or one less
+    const c = pick([1, -1]), t = [rnd(3, 6)];
+    while (t.length < 6) t.push(t[t.length - 1] * 2 + c);
+    const next = t.pop();
+    return Object.assign(seriesItem(t, next, 'Каждое число: предыдущее умножить на 2 и ' + (c > 0 ? 'прибавить' : 'отнять') + ' 1. ' + t[4] + ' × 2 ' + (c > 0 ? '+' : '−') + ' 1 = ' + next + '.', 4),
+      { hops: null, tip: 'Умножьте каждое число на 2 и сравните со следующим.' });
+  }
+  if (kind === 'three') {
+    const t = [rnd(1, 3), rnd(1, 4), rnd(2, 5)];
+    while (t.length < 7) t.push(t.slice(-3).reduce((a, b) => a + b));
+    const next = t.pop();
+    return Object.assign(seriesItem(t, next, 'Каждое число — сумма трёх перед ним: ' + t.slice(-3).join(' + ') + ' = ' + next + '.', 5),
+      { hops: null, tip: 'Сложите три соседних числа.' });
+  }
+  if (kind === 'mixed') {   // two rows, each with a rule of its own
+    const a = rnd(2, 4), b = rnd(40, 70), k = rnd(3, 8), t = [a, b, 2 * a, b - k, 4 * a, b - 2 * k];
+    return Object.assign(seriesItem(t, 8 * a, 'Здесь два ряда через один. Первый удваивается: ' + [a, 2 * a, 4 * a, 8 * a].join(', ') + '. Второй уменьшается на ' + k + '.', 6),
+      { hops: null, tip: 'Смотрите через одно число: это два разных ряда.' });
+  }
   const s = rnd(1, 6);
   const t = [s, s + 1, s + 3, s + 6, s + 10];
   return seriesItem(t, s + 15, 'Шаг растёт: плюс 1, плюс 2, плюс 3, плюс 4, плюс 5.', 4);
@@ -66,7 +89,7 @@ register({
   id: 'series', domain: 'Логика', title: 'Числовой ряд',
   intro: 'Числа идут по правилу. Найдите следующее число.',
   run(ctx) {
-    quiz(ctx, byLevel(['add', 'sub', 'mul', 'add'], ['zigzag', 'alt', 'zigzag', pick(['grow', 'shrink'])], ['fib', 'two', 'double', 'two']).map(makeSeries),
+    quiz(ctx, byLevel(['add', 'sub', 'mul', 'add'], ['zigzag', 'alt', 'zigzag', pick(['grow', 'shrink'])], ['fib', 'two', 'double', 'two'], shuffle(['steps', 'twice', 'three', 'mixed'])).map(makeSeries),
       { instruction: 'Какое число должно стоять в пустой клетке?', word: 'Ряд', hint: 'Числа идут по правилу. Нажмите на число для синей клетки.', grid: true, help: true, tip: 'Посмотрите на шаги над числами. Какой будет следующий?' });
   },
 });
@@ -75,19 +98,24 @@ register({
 const ABC = 'АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'.split('');
 
 // steps repeat one after another: [2] is every other letter, [2, 1] takes turns.
+// { way, rule }: places counted from the first letter, the last one is asked about.
+function twoRows(a, b) { const d = rnd(9, 13); return { way: [0, d, a, d - b, 2 * a, d - 2 * b, 3 * a], two: true, rule: 'Здесь два ряда через один. Первый идёт вперёд' + (a > 1 ? ' через одну' : ' подряд') + ', второй — назад' + (b > 1 ? ' через одну.' : ' подряд.') }; }
+function growing(first) { const way = [0]; for (let k = 0; k < 5; k++) way.push(way[k] + first + k); return { way, rule: 'Шаг растёт: каждый раз на одну букву дальше.' }; }
 function makeLetters(steps) {
-  const len = steps.length > 1 ? 5 : 4, way = [0];
-  for (let i = 0; i < len; i++) way.push(way[i] + steps[i % steps.length]);
-  const lo = Math.max(0, -way[len]);
+  const own = !Array.isArray(steps), len = own ? steps.way.length - 1 : steps.length > 1 ? 5 : 4, way = own ? steps.way : [0];
+  if (own) steps = [];
+  const say = own ? arguments[0].rule : null;
+  if (!own) for (let i = 0; i < len; i++) way.push(way[i] + steps[i % steps.length]);
+  const lo = Math.max(0, -Math.min(...way));
   let s;
-  do { s = rnd(lo, ABC.length - 1 - Math.max(0, way[len])); } while (steps.length === 1 && steps[0] === 2 && s === 7);   // Ж, И, К, М is the sample
+  do { s = rnd(lo, ABC.length - 1 - Math.max(...way)); } while (steps.length === 1 && steps[0] === 2 && s === 7);   // Ж, И, К, М is the sample
   const shown = way.slice(0, len).map((d) => ABC[s + d]);
   const at = s + way[len];
   const right = ABC[at];
   const cands = [at - 2, at - 1, at + 1, at + 2, at - 3, at + 3].filter((i) => i >= 0 && i < ABC.length).map((i) => ABC[i]);
   const said = { 1: 'следующая буква', 2: 'через одну букву', 3: 'через две буквы', '-1': 'одна буква назад' };
-  const rule = steps.length > 1 ? 'Шаги чередуются: ' + said[steps[0]] + ', ' + said[steps[1]] + '.'
-    : { 2: 'Через одну букву вперёд.', 3: 'Через две буквы вперёд.', '-1': 'Буквы идут подряд в обратную сторону.', '-2': 'Через одну букву назад.' }[steps[0]];
+  const rule = say || (steps.length > 1 ? 'Шаги чередуются: ' + said[steps[0]] + ', ' + said[steps[1]] + '.'
+    : { 2: 'Через одну букву вперёд.', 3: 'Через две буквы вперёд.', '-1': 'Буквы идут подряд в обратную сторону.', '-2': 'Через одну букву назад.' }[steps[0]]);
   return {
     seq: shown, below: () => el('p', { class: 'abc' }, ABC.map((ch) => el('span', {}, ch))),
     // The letters of the series light up in the alphabet, one after another.
@@ -105,7 +133,7 @@ register({
   id: 'letters', domain: 'Логика', title: 'Буквенный ряд',
   intro: 'Буквы идут по правилу. Найдите следующую. Алфавит будет перед глазами.',
   run(ctx) {
-    quiz(ctx, byLevel([[2], [-1], [2], [-1]], [[3], [-2], [3], [-2]], [[2, 1], [3, -1], [1, 3], [3, -1]]).map(makeLetters),
+    quiz(ctx, byLevel([[2], [-1], [2], [-1]], [[3], [-2], [3], [-2]], [[2, 1], [3, -1], [1, 3], [3, -1]], [growing(1), twoRows(2, 1), growing(2), twoRows(1, 2)]).map((x) => makeLetters(x)),
       { instruction: 'Какая буква должна стоять в пустой клетке?', word: 'Ряд', hint: 'Сверьтесь с алфавитом. Нажмите на букву для синей клетки.', grid: true, help: true, tip: 'Посчитайте по алфавиту, сколько букв пропущено между соседними.' });
   },
 });
@@ -118,9 +146,9 @@ const MEETS_DAYS = [
   { all: 'она сделала и то и другое', all3: 'она сделала всё сразу', of: [['Вера печёт пироги', 'Пироги'], ['моет окна', 'Окна'], ['разбирает шкаф', 'Шкаф']] },
 ];
 const MEETS_MINUTES = [
-  { all: 'пришли оба', all3: 'пришли все три', of: [['Красный автобус ходит', 'Красный'], ['синий', 'Синий'], ['зелёный', 'Зелёный']] },
-  { all: 'включились оба', all3: 'включились все три', of: [['Большой фонтан включается', 'Большой'], ['малый', 'Малый'], ['круглый', 'Круглый']] },
-  { all: 'прозвонили оба', all3: 'прозвонили все', of: [['Колокол на башне звонит', 'Башня'], ['у моста', 'Мост'], ['в саду', 'Сад']] },
+  { late: 'они придут', all: 'пришли оба', all3: 'пришли все три', of: [['Красный автобус ходит', 'Красный'], ['синий', 'Синий'], ['зелёный', 'Зелёный']] },
+  { late: 'они включатся', all: 'включились оба', all3: 'включились все три', of: [['Большой фонтан включается', 'Большой'], ['малый', 'Малый'], ['круглый', 'Круглый']] },
+  { late: 'они прозвонят', all: 'прозвонили оба', all3: 'прозвонили все', of: [['Колокол на башне звонит', 'Башня'], ['у моста', 'Мост'], ['в саду', 'Сад']] },
 ];
 // The last number of a row is when all of them meet.
 const MEETS_SETS = [
@@ -128,6 +156,21 @@ const MEETS_SETS = [
   [[20, 30, 60], [15, 20, 60], [10, 25, 50], [12, 20, 60], [20, 25, 100]],
   [[10, 15, 20, 60], [15, 20, 30, 60], [12, 15, 20, 60], [10, 20, 25, 100], [15, 25, 30, 150]],
 ];
+// Step 4: the two do not start together. [every, every, minutes the second one starts later]
+const LATE_SETS = [[12, 15, 6], [10, 15, 5], [12, 20, 8], [15, 20, 10], [12, 18, 6], [14, 20, 8], [15, 25, 10], [16, 20, 4]];
+function makeLate(story, [p, q, off]) {
+  const s = rnd(8, 15) * 60;
+  let x = p;
+  while (x < off || (x - off) % q) x += p;
+  const right = hhmm(s + x), meet = (v) => v % p === 0 && v >= off && (v - off) % q === 0;
+  const near = [x - p, x + p, x - q, x + q, off + common(p, q), common(p, q)].filter((v) => v > 0 && !meet(v));
+  return {
+    prompt: story.of[0][0] + ' каждые ' + p + ' минут, первый раз — в ' + hhmm(s) + '. ' + story.of[1][1] + ' — каждые ' + q + ' минут, первый раз — в ' + hhmm(s + off) + '. Когда ' + story.late + ' вместе в первый раз?',
+    options: options4(right, near.map((v) => hhmm(s + v))), right,
+    note: story.of[0][1] + ': ' + [x - p, x].map((v) => hhmm(s + v)).join(', ') + '. ' + story.of[1][1] + ': ' + [x - q, x].filter((v) => v >= off).map((v) => hhmm(s + v)).join(', ') + '.',
+    tip: 'Выпишите по порядку. ' + story.of[0][1] + ': ' + [0, 1, 2].map((k) => hhmm(s + p * k)).join(', ') + '… ' + story.of[1][1] + ': ' + [0, 1, 2].map((k) => hhmm(s + off + q * k)).join(', ') + '…',
+  };
+}
 const common = (a, b) => { let x = a; while (x % b) x += a; return x; };
 
 function makePattern(story, set) {
@@ -149,6 +192,10 @@ register({
   id: 'pattern', domain: 'Логика', title: 'Когда совпадут',
   intro: 'Два расписания совпали. Найдите, когда они совпадут снова.',
   run(ctx) {
+    if (state.level > 3) {
+      const who = shuffle(MEETS_MINUTES);
+      return quiz(ctx, freshSome('pattern4', LATE_SETS.map((x) => x.join()), 3).map((x, i) => makeLate(who[i], x.split(',').map(Number))), { instruction: 'Когда совпадёт?', word: 'Задача', grid: true, help: true });
+    }
     const stories = state.level === 1 ? MEETS_DAYS : MEETS_MINUTES, sets = freshSome('pattern' + state.level, MEETS_SETS[state.level - 1].map((x) => x.join()), 3);
     const order = shuffle(stories.map((_, i) => i));
     quiz(ctx, sets.map((x, i) => makePattern(stories[order[i]], x.split(',').map(Number))), { instruction: state.level === 1 ? 'Какого числа совпадёт снова?' : 'Когда совпадёт снова?', word: 'Задача', grid: true, help: true });
@@ -225,29 +272,30 @@ function sudokuRun(ctx, size) {
   }
 
   function draw() {
-    const filled = !typed.includes(0);
+    const filled = !typed.includes(0), miss = checked && !ok;
+    const reveal = () => { full.forEach((v, i) => { typed[i] = v; }); solved = true; ok = true; checked = true; active = -1; draw(); };
     const cells = typed.map((v, i) => {
       const r = Math.floor(i / size), c = i % size;
       const edge = (c % bw === bw - 1 && c !== size - 1 ? ' er' : '') + (r % bh === bh - 1 && r !== size - 1 ? ' eb' : '');
       if (puzzle[i]) return el('div', { class: 'scell given' + edge }, v);
       const bad = checked && v !== full[i];
       return el('button', {
-        class: 'scell' + edge + (!ok && active === i ? ' active' : '') + (checked && !solved ? (bad ? ' bad' : ' ok') : ''),
+        class: 'scell' + edge + (!checked && active === i ? ' active' : '') + (checked && !solved ? (bad ? ' bad' : ' ok') : ''),
         'aria-label': 'Клетка, строка ' + (r + 1) + ', столбец ' + (c + 1),
-        disabled: ok,
+        disabled: checked,
         onclick: () => { active = i; checked = false; clue = null; draw(); },
-      }, v || (!ok && active === i ? caret() : ''));
+      }, v || (!checked && active === i ? caret() : ''));
     });
     show(
-      ctx.head('Заполните пустые клетки.', ok ? null : {
+      ctx.head('Заполните пустые клетки.', checked ? null : {
         hint: hintCell,
-        solve: () => { full.forEach((v, i) => { typed[i] = v; }); solved = true; ok = true; checked = true; active = -1; draw(); },
+        solve: reveal,
       }),
       el('div', { class: 'sudoku s' + size }, cells),
       ok ? (solved ? solution('Решение показано.') : feedback(true, 'Верно.'))
-        : checked ? feedback(false, 'Не совсем. Красные клетки нужно исправить: нажмите на клетку и выберите другую цифру.')
+        : checked ? feedback(false, MISS)
           : clue || el('p', { class: 'hint' }, 'Нажмите на клетку, потом на цифру.'),
-      ok ? null : numpad(
+      checked ? null : numpad(
         (d) => {
           if (active === -1) return;
           typed[active] = Number(d);
@@ -261,11 +309,12 @@ function sudokuRun(ctx, size) {
       el('div', { class: 'spacer' }),
       ok
         ? el('button', { class: 'btn primary', onclick: () => ctx.finish() }, 'Дальше')
+        : miss ? fixRow(() => { typed.forEach((v, i) => { if (v !== full[i]) typed[i] = 0; }); active = typed.indexOf(0); checked = false; draw(); }, reveal)
         : el('div', { class: 'row' },
           el('button', {
             class: 'btn', disabled: active === -1 || !typed[active],
             onclick: () => { typed[active] = 0; checked = false; draw(); },
-          }, 'Стереть'),
+          }, eraseLabel()),
           el('button', {
             class: 'btn primary', disabled: !filled,
             onclick: () => { ok = typed.every((v, i) => v === full[i]); checked = true; active = ok ? -1 : active; draw(); },
@@ -275,9 +324,9 @@ function sudokuRun(ctx, size) {
 }
 
 register({
-  id: 'sudoku4', domain: 'Логика', title: 'Судоку 4×4',
-  intro: 'Заполните клетки цифрами от 1 до 4. В строке, столбце и рамке цифры не повторяются.',
-  run(ctx) { sudokuRun(ctx, 4); },
+  id: 'sudoku4', domain: 'Логика', title: 'Судоку',
+  intro: 'Заполните клетки цифрами. В строке, столбце и рамке цифры не повторяются.',
+  run(ctx) { sudokuRun(ctx, state.level > 3 ? 6 : 4); },   // step 4: six rows
 });
 
 register({

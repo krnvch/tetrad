@@ -66,7 +66,9 @@ const Sound = (() => {
     if (p && p.then) p.then(fn).catch(() => {});
   }
 
+  let off = false;           // the switch in the profile
   function play(name, delay, isPress) {
+    if (off) return;
     const mine = isPress ? (press = { src: null, off: false, t: performance.now() }) : null;
     ready(() => {
       if (mine && mine.off) return;
@@ -88,7 +90,7 @@ const Sound = (() => {
     const c = b.classList;
     if (b.textContent.trim().startsWith('Стереть')) return 'erase';
     if (c.contains('card')) return 'flip';
-    if (c.contains('mtile')) return 'tile';
+    if (c.contains('ptile')) return 'tile';
     if (c.contains('primary')) return 'go';
     if (!c.contains('btn') && !c.contains('link')) return 'key';          // cells, letters, signs, answer places
     if (b.closest('.numpad, .pad, .tiles')) return 'key';
@@ -175,6 +177,7 @@ const Sound = (() => {
       play('page');
     },
     done() { play('done', 0.2); },
-    penDown, penMove, penUp,
+    penDown(x, y) { if (!off) penDown(x, y); }, penMove, penUp,
+    set off(v) { off = v; },
   };
 })();
