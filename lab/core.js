@@ -326,7 +326,9 @@ function fromOld(old) {
   for (let i = 0; i < n; i++) { const L = Picker.plan(s.g); Picker.finish(s.g, L, L.map((e) => (e.recall ? null : 0.8)), true); }
   s.recent = old.recent || {};
   s.seen = old.seen || {};
-  if ([1, 3].includes(old.level)) { s.auto = false; s.manual = Math.max(2, old.level); }
+  // Same content as before, whatever it is called now. The easiest one cannot be chosen by hand any more: the sections start on it instead.
+  if (old.level === 3) { s.auto = false; s.manual = 3; }
+  else Object.values(s.g.lvl).forEach((x) => { x.l = old.level === 1 ? 0 : 1; });
   state = keep;
   return s;
 }
