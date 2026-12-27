@@ -491,7 +491,7 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 
 /* Yes and no: one color, told apart by the sign and the first word. */
 .btn.yesno { display: flex; align-items: center; justify-content: center; gap: 0.7rem; }
-.yesno .sign { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--ink); color: #fff; font-size: 1.05rem; line-height: 1; }
+.yesno .sign { display: inline-flex; align-items: center; justify-content: center; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--ink); color: var(--card); font-size: 1.05rem; line-height: 1; }
 
 /* ---------- fields: square, they take the height that is left ---------- */
 

@@ -718,14 +718,14 @@ function wiper({ isEmpty, keep, clear, restore }) {
   });
   return sync;
 }
-// «Стереть» takes one sign away: a bare cross. An arrow looked like the way back (note 110). «Стереть всё» has its cross in a disc.
+// «Стереть» takes one sign away: a bare cross, and on the number pad the word alone, the key is too narrow for both (F-16). An arrow looked like the way back (note 110). «Стереть всё» has its cross in a disc.
 function eraseLabel() { return el('span', { class: 'withicon' }, glyph('cross'), 'Стереть'); }
 
 function numpad(onDigit, onErase, digits) {
   const ds = digits || [1, 2, 3, 4, 5, 6, 7, 8, 9];
   return el('div', { class: 'numpad' + (digits ? ' short' : '') },
     ds.map((d) => el('button', { class: 'btn', onclick: () => onDigit(String(d)) }, d)),
-    onErase ? el('button', { class: 'btn erase', onclick: onErase }, eraseLabel()) : null,
+    onErase ? el('button', { class: 'btn erase', onclick: onErase }, 'Стереть') : null,
     digits ? null : el('button', { class: 'btn', onclick: () => onDigit('0') }, 0),
   );
 }
