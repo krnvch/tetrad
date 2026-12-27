@@ -11,15 +11,18 @@ register({
   id: 'changed', domain: 'Память', title: 'Что изменилось', isNew: true,
   intro: 'Запомните предметы. Потом один заменят: найдите новый.',
   run(ctx) {
-    const count = byLevel(5, 8, 8), move = state.level === 3, total = 3;
+    const count = byLevel(5, 8, 8), move = state.level > 2, total = 3;
     // Level 3: sometimes nothing is new, only the places are (note 60). Never in all rounds, or it could be guessed.
     const calm = Array.from({ length: total }, () => move && rnd(1, 3) === 1);
     if (calm.every(Boolean)) calm[rnd(0, total - 1)] = false;
+    const themes = sample(LISTS.map((l) => l.name), total);
     let n = 0;
     next();
     function next() {
       if (n >= total) return ctx.finish();
-      const items = sample(THINGS, count + 1), spare = items.pop(), was = pick(items), fresh = calm[n] ? null : spare;
+      // Step 4: all things from one list, so the new one is a stranger among its own kind.
+      const from = state.level > 3 ? LISTS.find((l) => l.name === themes[n]).groups.flatMap((g) => g.items) : THINGS;
+      const items = sample(from, count + 1), spare = items.pop(), was = pick(items), fresh = calm[n] ? null : spare;
       const swapped = items.map((w) => (fresh && w === was ? fresh : w));
       let after = swapped;
       while (move && after.every((w, i) => w === swapped[i])) after = shuffle(swapped);
@@ -44,7 +47,7 @@ register({
               : done ? (ok ? feedback : (_, ...t) => solution(...t))(true, ok ? 'Верно.' : 'Новое — ' + fresh.t + '.', 'Раньше вместо этого было: ' + was.t + '.')
               : hintLine('Нажмите на новый предмет.' + (move ? ' Места тоже поменялись.' : '')),
           el('div', { class: 'spacer' }),
-          phase === 'look' ? el('button', { class: 'btn primary', onclick: () => { phase = 'find'; draw(); } }, 'Готово')
+          phase === 'look' ? el('button', { class: 'btn primary', onclick: () => { phase = 'find'; draw(); } }, 'Искать новое')
             : done ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
               : [
                 miss ? el('button', { class: 'btn low', onclick: () => { chosen = null; phase = 'done'; draw(); } }, 'Показать ответ') : null,
@@ -123,6 +126,40 @@ const SCENES = [
   },
 ];
 
+// Painted scenes: one place three times, whole, without some things (-gone) and with others in their place (-other).
+// A difference is a piece of the second or third picture laid over the first, so everything else is the same to the pixel.
+// box: where the thing is, before and after; gone, other: the piece to lay over, with its shadow; blur: a softer edge where a glow fades into the sky. Units: 320 × 180.
+const PAINTED = [
+  {
+    name: 'Садовый стол', file: 'garden-table', apart: [['apple', 'gloves']],   // these two lie too close to be told apart
+    things: {
+      bird: { box: [24, 107, 39, 31], gone: '14,104 68,104 68,134 58,141 14,141', other: '14,104 71,104 71,119 65,121 64,137 14,141' },
+      shears: { box: [102, 125, 53, 22], other: '99,132 128,121 159,121 159,131 118,150 99,146', gone: '99,132 128,122 158,122 158,130 118,150 99,146' },
+      apple: { box: [202, 100, 24, 26], other: '196,109 204,104 208,97 228,97 228,109 222.500,126.500 218,128 210,127 203,125.500 195.500,123 195.500,115', gone: '196,109 204,105 209,100 227,99 227,109 222.500,126.500 218,128 210,127 203,125.500 195.500,123 195.500,115' },
+      gloves: { box: [174, 123, 65, 40], gone: '165,131 184,128 185,123 191,122.500 203,126 210,127.500 215,130.500 240,132.500 240,146 235,153 230,161 222,165 210,163 200,149 172,149 165,142', other: '165,131 184,128 185,123 191,122.500 203,126 210,127.500 215,130.500 240,132.500 240,146 235,153 230,161 222,165 210,163 200,149 172,149 165,142' },
+      sun: { box: [230, 1.5, 23, 23], gone: '214,-20 269,-20 269,36 214,36', blur: 5 },
+      house: { box: [282, 5, 25, 47], gone: '278,2 311,2 311,24 300,55 288,55 278,24' },
+      flowers: { box: [217, 54, 50, 63], other: '214,50 271,50 271,68 262,74 261,84 254,88 250,112 246,117 230,117 229,88 214,84' },
+      plant: { box: [265, 70, 47, 32], other: '262,76 268,70 280,67 315,67 315,98 303,102 274,102 262,98' },
+      hat: { box: [247, 114, 57, 26], other: '245,112 252,112 270,118 290,113 299,113 308,137 300,142 274,143 268,136 245,128' },
+    },
+  },
+];
+// SCENE_DATA holds the pictures in the one-file build.
+const sceneFile = (n) => (window.SCENE_DATA && window.SCENE_DATA[n]) || 'scenes/' + n + '.webp';
+
+// how: thing -> 'gone' or 'other'.
+function paintedArt(scene, how) {
+  const img = (n, more) => '<image href="' + sceneFile(n) + '" width="320" height="180"' + (more || '') + '/>';
+  return img(scene.file) + ['gone', 'other'].map((kind) => {
+    const ids = Object.keys(how).filter((id) => how[id] === kind);
+    if (!ids.length) return '';
+    return '<defs><mask id="scene-' + kind + '" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="180">'
+      + ids.map((id) => '<polygon points="' + scene.things[id][kind] + '" fill="#fff" style="filter: blur(' + (scene.things[id].blur || 0.5) + 'px)"/>').join('') + '</mask></defs>'
+      + img(scene.file + '-' + kind, ' mask="url(#scene-' + kind + ')"');
+  }).join('');
+}
+
 function sceneArt(scene, how) {
   return scene.back + scene.items.map(([x, y, name, n, fine, swap, k, color], i) => {
     const change = how[i];
@@ -138,40 +175,71 @@ register({
   id: 'differences', domain: 'Внимание', title: 'Найдите отличия', isNew: true,
   intro: 'Две картинки почти одинаковые. Найдите, чем они отличаются.',
   run(ctx) {
-    const name = fresh('scene', SCENES.map((x) => x.name)), scene = SCENES.find((s) => s.name === name), count = byLevel(3, 5, 5);
-    const how = {};
-    sample(scene.items.map((_, i) => i), count).forEach((i, k) => {
-      how[i] = state.level === 3 ? 'fine' : state.level === 2 && k % 2 && scene.items[i][5] ? 'swap' : 'none';
-    });
+    const count = byLevel(3, 5, 5, 7), painted = state.level < 3 ? PAINTED[0] : null, H = painted ? 180 : 200;
+    const how = {}, spots = {};   // spots: [x, y, w, h] of everything that can be tapped
+    let art;
+    if (painted) {
+      // Easy: things are gone. Usual: gone or another thing stands there, both kinds every time.
+      const all = Object.keys(painted.things), ids = state.level === 1 ? all.filter((id) => painted.things[id].gone) : all;
+      let mine;
+      do mine = freshSome('scene-' + painted.file, ids, count); while (painted.apart.some((two) => two.every((id) => mine.includes(id))));
+      const swaps = state.level === 1 ? [] : mine.filter((id) => painted.things[id].other);
+      // About two are gone, the rest are swapped.
+      const free = shuffle(swaps.filter((id) => painted.things[id].gone)), lost = free.slice(0, Math.max(0, 2 - (mine.length - swaps.length)));
+      mine.forEach((id) => { how[id] = swaps.includes(id) && !lost.includes(id) ? 'other' : 'gone'; });
+      all.forEach((id) => { spots[id] = painted.things[id].box; });
+      art = (k) => paintedArt(painted, k ? how : {});
+    } else {
+      const name = fresh('scene', SCENES.map((x) => x.name)), scene = SCENES.find((s) => s.name === name);
+      sample(scene.items.map((_, i) => i), count).forEach((i) => {
+        how[i] = 'fine';
+      });
+      scene.items.forEach(([x, y], i) => { spots[i] = [x - 25, y - 25, 50, 50]; });
+      art = (k) => sceneArt(scene, k ? how : {});
+    }
     const found = new Set();
     let lit = null, msg = null, solved = false;
+    // Drawn once: only the rings change, so the pictures never blink.
+    const views = ['Первая картинка', 'Вторая картинка'].map((label, k) => {
+      const p = picture('scene' + (painted ? ' painted' : ''), 320, H, art(k) + '<g class="rings"></g>', label);
+      p.addEventListener('click', tap);
+      return p;
+    });
     draw();
 
     function tap(e) {
       if (found.size === count) return;
-      const box = e.currentTarget.getBoundingClientRect();
-      const x = (e.clientX - box.left) / box.width * 320, y = (e.clientY - box.top) / box.height * 200;
-      const near = scene.items.map(([a, b], i) => [Math.hypot(a - x, b - y), i]).sort((p, q) => p[0] - q[0])[0];
-      const hit = near[0] < 40 && how[near[1]];
-      if (hit && !found.has(near[1])) { found.add(near[1]); msg = null; lit = null; Sound.verdict('good'); }
-      else msg = note(hit ? 'Это отличие уже найдено.' : 'Здесь всё одинаково.');
+      const r = e.currentTarget.querySelector('svg').getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width * 320, y = (e.clientY - r.top) / r.height * H;
+      const far = ([a, b, w, h]) => Math.hypot(Math.max(a - x, 0, x - a - w), Math.max(b - y, 0, y - b - h));
+      // A finger is wide: a difference that is still hidden wins over its neighbors.
+      const rank = (id) => far(spots[id]) + (how[id] && !found.has(id) ? 0 : 6);
+      const id = Object.keys(spots).filter((k) => far(spots[k]) < 15).sort((p, q) => rank(p) - rank(q))[0];
+      if (id && how[id] && !found.has(id)) { found.add(id); msg = null; lit = null; Sound.verdict('good'); }
+      else msg = note(id && how[id] ? 'Это отличие уже найдено.' : 'Здесь всё одинаково.');
       draw();
     }
     function hint() {
-      lit = Number(Object.keys(how).find((i) => !found.has(Number(i))));
+      lit = Object.keys(how).find((i) => !found.has(i));
       msg = clueBox('Сравните это место на двух картинках.');
       draw();
     }
-    function marks() { return [...found].map((i) => '<circle cx="' + scene.items[i][0] + '" cy="' + scene.items[i][1] + '" r="31" fill="none" stroke="#fff" stroke-width="8"/><circle cx="' + scene.items[i][0] + '" cy="' + scene.items[i][1] + '" r="31" fill="none" stroke="#059669" stroke-width="4.500"/>').join('')
-      + (lit === null ? '' : '<circle cx="' + scene.items[lit][0] + '" cy="' + scene.items[lit][1] + '" r="36" fill="none" stroke="#005BFF" stroke-width="4.500" stroke-dasharray="9 8"/>'); }
+    function ring(id, look, pad) {
+      const [x, y, w, h] = spots[id], top = Math.max(3, y - pad), left = Math.max(3, x - pad), wide = Math.min(317, x + w + pad) - left, high = Math.min(H - 3, y + h + pad) - top;
+      return '<rect x="' + left + '" y="' + top + '" width="' + wide + '" height="' + high + '" rx="' + Math.min(wide, high) / 2 + '" fill="none" ' + look + '/>';
+    }
+    function marks() {
+      return [...found].map((id) => ring(id, 'stroke="#fff" stroke-width="8"', 6) + ring(id, 'stroke="#059669" stroke-width="4.500"', 6)).join('')
+      + (lit === null ? '' : ring(lit, 'stroke="#fff" stroke-width="8"', 9) + ring(lit, 'stroke="#005BFF" stroke-width="4.500" stroke-dasharray="9 8"', 9));
+    }
     function draw() {
       const done = found.size === count;
-      const view = (k, label) => { const p = picture('scene', 320, 200, sceneArt(scene, k ? how : {}) + marks(), label); p.addEventListener('click', tap); return p; };
+      views.forEach((p) => { p.querySelector('.rings').innerHTML = marks(); });
       show(
-        ctx.head('Найдите отличия: ' + count + '.', done ? null : { hint, solve: () => { Object.keys(how).forEach((i) => found.add(Number(i))); solved = true; msg = lit = null; draw(); } }),
+        ctx.head('Найдите отличия: ' + count + '.', done ? null : { hint, solve: () => { Object.keys(how).forEach((i) => found.add(i)); solved = true; msg = lit = null; draw(); } }),
         el('p', { class: 'hint counter' }, el('span', {}, 'Найдено ' + found.size + ' из ' + count),
           el('span', { class: 'pips', 'aria-hidden': 'true' }, Array.from({ length: count }, (_, k) => el('span', { class: k < found.size ? 'done' : null })))),
-        el('div', { class: 'scenes' }, view(0, 'Первая картинка'), view(1, 'Вторая картинка')),
+        el('div', { class: 'scenes' }, views),
         done ? (solved ? solution('Все отличия обведены.') : feedback(true, 'Все отличия найдены.')) : msg || el('p', { class: 'hint' }, 'Нажимайте на любую из двух картинок.'),
         el('div', { class: 'spacer' }),
         done ? el('button', { class: 'btn primary', onclick: () => ctx.finish() }, 'Дальше') : null,

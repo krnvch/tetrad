@@ -8,29 +8,31 @@ const Picker = (() => {
 /* ---- engine: how a lesson is chosen ---- */
 // role: w warm-up, m memory, e ending, c core. f effort 1-3, long: takes a while, free: no mistakes possible
 const RAW={
-'Счёт':'Примеры w1|Расставьте знаки w1|Числовая пирамида w1|Цены и сдача w1|Часы и календарь w1|Что выгоднее w1|Счёт со значками c2|Путь с суммой c2|Пропавшие цифры c3|Соедините числа c2|Числовой кроссворд c3L',
+'Счёт':'Счёт в уме w1|Расставьте знаки w1|Числовая пирамида w1|Цены и сдача w1|Часы и календарь w1|Что выгоднее w1|Счёт со значками c2|Путь с суммой c2|Пропавшие цифры c3|Соедините числа c2|Числовой кроссворд c3L',
 'Речь':'Закончите пословицу e1F|Слова из слова c2|Анаграмма c2|Пропущенные буквы c1|Лишнее слово c1|Поиск слов c2|Кроссворд из букв c3L',
-'Память':'Список слов l2|История и вопросы m2|Запомните клетки m2|Найдите пары m1|Лица и имена m2|Что изменилось m2',
-'Внимание':'Таблица чисел c2|Найдите другой знак c1|Маджонг c2LF|Найдите отличия c1|Верно ли подписано c2|Как в жизни c1',
-'Логика':'Числовой ряд c2|Буквенный ряд c2|Когда совпадут c3|Судоку c3L|Солнце и луна c3L|Расставьте по порядку c1|Камень, ножницы, бумага c1|Домино c2|Магический квадрат c3',
+'Память':'Список слов l2|История и вопросы m2|Запомните клетки m2|Найдите пары m1|Лица и имена m2|Вспомните картину m2|Что изменилось m2',
+'Внимание':'Таблица чисел c2|Найдите другой знак c1|Маджонг c2LF|Найдите отличия c1|Откуда этот кусочек c1|Верно ли подписано c2|Как в жизни c1',
+'Логика':'Числовой ряд c2|Буквенный ряд c2|Когда совпадут c3|Судоку c3L|Солнце и луна c3L|Камень, ножницы, бумага c1|Домино c2|Магический квадрат c3',
 'Фигуры':'Такая же или зеркальная c2|Сосчитайте кубики c2|Поверните плитки c1F',
-'Рука':'Обведите c1F|Лабиринт c1F|Соедините точки c1F',
-'Чтение':'Чтение вслух e1F|Продолжите строчку e1F|Прочитайте и вставьте слова c2|Кто кого c2'};
+'Рука':'Обведите c1F|Лабиринт c1F',
+'Чтение':'Чтение вслух e1F|Продолжите строчку e1F|Прочитайте и вставьте слова c2|Хитрые фразы c2'};
 const M=[];for(const s in RAW)RAW[s].split('|').forEach(t=>{const x=t.match(/^(.*) ([wmelc])(\d)(L?)(F?)$/);M.push({n:x[1],s,role:x[2],f:+x[3],long:!!x[4],free:!!x[5]})});
 const by=n=>M.find(m=>m.n===n);
 // Week one is written by hand: easy to grasp, all eight sections, the same for everyone.
 const WEEK=[
-['Примеры','Список слов','Лишнее слово','Таблица чисел','Обведите','*','Закончите пословицу'],
+['Счёт в уме','Список слов','Лишнее слово','Таблица чисел','Обведите','*','Закончите пословицу'],
 ['Цены и сдача','История и вопросы','Поверните плитки','Числовой ряд','Найдите отличия','Анаграмма','Чтение вслух'],
 ['Расставьте знаки','Список слов','Лабиринт','Поиск слов','Найдите другой знак','*','Продолжите строчку'],
-['Часы и календарь','Найдите пары','Пропущенные буквы','Судоку','Соедините точки','Сосчитайте кубики','Закончите пословицу'],
-['Числовая пирамида','Список слов','Расставьте по порядку','Маджонг','Прочитайте и вставьте слова','*','Чтение вслух'],
-['Примеры','Запомните клетки','Как в жизни','Слова из слова','Обведите','Такая же или зеркальная','Продолжите строчку'],
+['Часы и календарь','Найдите пары','Пропущенные буквы','Судоку','Обведите','Сосчитайте кубики','Закончите пословицу'],
+['Числовая пирамида','Список слов','Домино','Маджонг','Прочитайте и вставьте слова','*','Чтение вслух'],
+['Счёт в уме','Запомните клетки','Как в жизни','Слова из слова','Обведите','Такая же или зеркальная','Продолжите строчку'],
 ['Цены и сдача','Список слов','Поверните плитки','Соедините числа','Лишнее слово','*','Закончите пословицу']];
 // How soon an exercise comes back, against the ordinary pace.
 const PACE={ok:1,hard:.4,like:.6,easy:1.35,rare:2.2};
 const HARD_GAP=4,REST=14;
-const create=(rnd=Math.random)=>({day:0,rnd,lists:0,bad:0,mix:'smart',wide:true,m:Object.fromEntries(M.map(m=>[m.n,{last:-99,seen:0,res:[],st:'ok',skip:0,rest:0,good:0,like:0}])),lvl:Object.fromEntries(Object.keys(RAW).map(s=>[s,{l:1,win:[],hold:-1,wait:21}])),sec:Object.fromEntries(Object.keys(RAW).map(s=>[s,-1]))});
+// Steps of difficulty: 0 is the safety net, 1 easy, 2 usual (everybody starts here), 3 hard.
+const TOP=3;
+const create=(rnd=Math.random)=>({day:0,rnd,lists:0,bad:0,mix:'smart',wide:true,m:Object.fromEntries(M.map(m=>[m.n,{last:-99,seen:0,res:[],st:'ok',skip:0,rest:0,good:0,like:0}])),lvl:Object.fromEntries(Object.keys(RAW).map(s=>[s,{l:2,win:[],hold:-1,wait:21}])),sec:Object.fromEntries(Object.keys(RAW).map(s=>[s,-1]))});
 function plan(g){
   const d=g.day,out=[];
   const put=(m,why)=>{const h=g.m[m.n].st==='hard',base=g.lvl[m.s].l;out.push({m,why,lvl:h&&g.mix==='smart'?Math.max(0,base-1):base,hard:h,fresh:!g.m[m.n].seen})};
@@ -98,24 +100,57 @@ function finish(g,les,res,quiet){
 function level(g,s,r,n){const L=g.lvl[s];L.win.push({r,n});if(L.win.length>5)L.win.shift();const a=L.win.reduce((x,y)=>x+y.r,0)/L.win.length;
   // One stubborn exercise does not pull the whole section down.
   const wide=!g.wide||new Set(L.win.filter(x=>x.r<.7).map(x=>x.n)).size>1;
-  if(L.win.length>=3&&a<.7&&wide){if(L.l){const top=L.l===2;L.l--;L.win=[];L.hold=g.day+(top?L.wait:21);if(top)L.wait=Math.min(84,L.wait*2)}}
-  else if(L.win.length===5&&a>=.9&&L.l<2&&g.day>=L.hold){L.l++;L.win=[]}}
+  if(L.win.length>=3&&a<.7&&wide){if(L.l){const top=L.l===TOP;L.l--;L.win=[];L.hold=g.day+(top?L.wait:21);if(top)L.wait=Math.min(84,L.wait*2)}}
+  // Three times in a row without a single mistake: no need to wait for five.
+  else if((L.win.length===5&&a>=.9||L.win.length>=3&&L.win.slice(-3).every(x=>x.r===1))&&L.l<TOP&&g.day>=L.hold){L.l++;L.win=[]}}
 const like=(g,n)=>{const s=g.m[n];if(++s.like>=2&&s.st!=='hard')s.st='like';if(s.st==='rare'){s.st='ok'}s.skip=0;s.rest=0};
 return { M, by, create, plan, finish, like };
 })();
 
 /* ---------- names of the picker and entries of the prototype ---------- */
 
-// The picker knows exercises by title. Two of them stand for a pair of entries here.
-const PICK_ID = { 'Судоку': 'sudoku4', 'Список слов': 'list' };
-const PICK_NAME = { 'sudoku4': 'Судоку', 'trace-line': 'Обведите', 'trace-shape': 'Обведите', 'list-learn': 'Список слов', 'list-recall': 'Список слов' };
+// The picker knows exercises by title. «Список слов» stands for a pair of entries here.
+const PICK_ID = { 'Судоку': 'sudoku4', 'Список слов': 'list', 'Обведите': 'trace' };
+const PICK_NAME = { 'sudoku4': 'Судоку', 'trace': 'Обведите', 'list-learn': 'Список слов', 'list-recall': 'Список слов' };
 function pickName(id) { return PICK_NAME[id] || EX[id].title; }
-// n: the number of the lesson, so that the two drawings take turns.
-function pickId(entry, n) {
+function pickId(entry) {
   const name = entry.m.n;
   if (name === 'Список слов') return entry.recall ? 'list-recall' : 'list-learn';
-  if (name === 'Обведите') return n % 2 ? 'trace-shape' : 'trace-line';
   return PICK_ID[name] || ORDER.find((id) => EX[id].title === name);
+}
+
+// Exercises that left the workbook. Old lessons in the history still name them.
+const GONE = {
+  'trace-line': { domain: 'Рука', title: 'Повторите линию' }, 'trace-shape': { domain: 'Рука', title: 'Обведите рисунок' },
+  dots: { domain: 'Рука', title: 'Соедините точки' }, order: { domain: 'Логика', title: 'Расставьте по порядку' },
+};
+const known = (id) => EX[id] || GONE[id];
+const RENAMED = { 'Примеры': 'Счёт в уме', 'Кто кого': 'Хитрые фразы' };   // old name in the records → new one
+// Records of an older build: renamed exercises keep their past, new ones start clean, a plan with a removed one is laid again.
+function catchUp(s) {
+  // The scale moved one step up (2026-12-27). The content of a step is the same, so nobody meets a harder task out of nowhere.
+  // In the lab everybody goes up with the names: «обычный» there is the new «обычный».
+  if (s.scale !== 2) {
+    s.scale = 2;
+    const up = (l) => (CAN_JUMP ? Math.min(3, l + 1) : l);
+    Object.values(s.g.lvl).forEach((x) => { x.l = up(x.l); });
+    s.manual = Math.max(2, up(s.manual - 1) + 1);
+    if (s.plan) s.plan.items.forEach((e) => { e.lvl = up(e.lvl); });
+  }
+  for (const [was, name] of Object.entries(RENAMED)) if (s.g.m[was]) { s.g.m[name] = s.g.m[was]; delete s.g.m[was]; }
+  const clean = Picker.create().m;
+  Picker.M.forEach((m) => { if (!s.g.m[m.n]) s.g.m[m.n] = clean[m.n]; });
+  if (!s.plan) return;
+  s.plan.items.forEach((e) => { e.n = RENAMED[e.n] || e.n; if (e.n === 'Обведите') e.id = 'trace'; });
+  if (s.plan.items.every((e) => EX[e.id])) return;
+  if (!s.step) { s.plan = null; return; }
+  // In the middle of a lesson only the missing place changes: what is done stays done.
+  s.plan.items.forEach((e, i) => {
+    if (EX[e.id]) return;
+    if (i < s.step) { e.gone = true; return; }
+    const name = ['Домино', 'Лабиринт', 'Магический квадрат'].find((n) => !s.plan.items.some((x) => x.n === n));
+    Object.assign(e, { n: name, id: pickId({ m: { n: name } }) });
+  });
 }
 
 /* ---------- topics: a person chooses what the words are about ---------- */
@@ -126,7 +161,6 @@ const TOPIC_OF = {
   list: { 0: 'Кухня', 1: 'Поездки', 2: 'Животные', 3: 'Сад', 4: 'Поездки' },
   story: { 0: 'Сад', 1: 'Сад', 2: 'Шитьё', 3: 'Поездки', 5: 'Поездки' },
   search: { 'сад': 'Сад', 'кухня': 'Кухня', 'животные': 'Животные', 'погода': 'Погода', 'дом': 'Дом', 'музыка': 'Музыка' },
-  order: { 'Чай': 'Кухня', 'Цветок из семечка': 'Сад', 'Стирка': 'Дом', 'Пирог': 'Кухня', 'Хлеб': 'Кухня', 'Поездка': 'Поездки' },
   scene: { 'Сад': 'Сад', 'Кухня': 'Кухня', 'Море': 'Море' },
 };
 const TOPICS_READY = new Set(Object.values(TOPIC_OF).flatMap((o) => Object.values(o)));

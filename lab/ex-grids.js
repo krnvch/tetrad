@@ -1,13 +1,10 @@
 'use strict';
 
-/* Логика: sun and moon, put the steps in order. */
+/* Логика: sun and moon. Numbered places for «Как в жизни» are at the end. */
 
 const SUN = 0, MOON = 1;
-const SKY_ART = [
-  Array.from({ length: 8 }, (_, i) => '<rect x="46.500" y="8" width="7" height="17" rx="3.500" fill="#E59A00" transform="rotate(' + i * 45 + ' 50 50)"/>').join('') + '<circle cx="50" cy="50" r="20" fill="#FFC828" stroke="#C67F00" stroke-width="4"/>',
-  '<path d="M62 16A36 36 0 1 0 84 64A29 29 0 0 1 62 16Z" fill="#2F72F0" stroke="#0B2E73" stroke-width="4" stroke-linejoin="round"/>',
-];
-const skyMark = (v) => picture('skymark', 100, 100, SKY_ART[v]);
+// Both signs are yellow, so the moon brings its own night: the difference is seen by the shape and by the background.
+const skyMark = (v) => el('span', { class: 'skymark' + (v === MOON ? ' night' : ''), 'aria-hidden': 'true' }, v === MOON ? '🌙' : '☀️');
 const SKY_ONE = ['солнце', 'луна'], SKY_MANY = { 2: ['два солнца', 'две луны'], 3: ['три солнца', 'три луны'] };
 
 // The next cell that follows from the rules alone, with the reason. null when nothing follows.
@@ -99,22 +96,26 @@ register({
 
     function next() {
       if (at >= total) return ctx.finish();
-      const { full, given } = makeSky(n, byLevel(8, 5, 14));
-      // Choose a cell, then a sign. No button to check: a broken rule is seen at once, a right field ends by itself (note 61).
-      let g = given.slice(), active = given.indexOf(null), ok = false, solved = false, clue = null, told = '';
+      const { full, given } = makeSky(n, byLevel(8, 5, 14, 10));   // step 4: fewer signs are given
+      // A tap turns the cell: sun, moon, empty (note 100). No button to check: a right field ends by itself.
+      // The way to the moon goes through the sun, so a broken rule is shown only when the finger has rested for a second.
+      let g = given.slice(), active = -1, rested = true, timer = 0, ok = false, solved = false, clue = null, told = '';
       draw();
 
-      function put(v) {
-        g[active] = v;
-        clue = null;
-        ok = g.every((x, k) => x === full[k]);
-        if (ok) active = -1;
+      function turn(k) {
+        g[k] = g[k] === null ? SUN : g[k] === SUN ? MOON : null;
+        clue = null; active = -1; rested = false;
+        ok = g.every((x, i) => x === full[i]);
+        clearTimeout(timer);
         draw();
+        const field = app.querySelector('.sky');
+        if (!ok) timer = setTimeout(() => { if (field.isConnected) { rested = true; draw(); } }, 1000);
       }
       function hint() {
         const wrong = g.findIndex((v, k) => v !== null && v !== full[k]);
         if (wrong !== -1) {
           active = wrong;
+          clearTimeout(timer); rested = true;
           clue = clueBox('В синей клетке нужен другой знак.');
           draw();
           return Motion.swell(app.querySelectorAll('.sky .cell')[wrong], 200);
@@ -130,7 +131,7 @@ register({
         Motion.sweep(s.from.map((k) => all[k]), all[s.k]);
       }
       function draw() {
-        const broken = ok ? null : skyBreak(g, n), text = broken ? broken.text[0].toUpperCase() + broken.text.slice(1) : '';
+        const broken = ok || !rested ? null : skyBreak(g, n), text = broken ? broken.text[0].toUpperCase() + broken.text.slice(1) : '';
         if (text && text !== told) Sound.verdict('bad');
         told = text;
         show(
@@ -142,89 +143,21 @@ register({
               ? el('div', { class: 'cell given' + bad }, skyMark(v))
               : el('button', {
                 class: 'cell' + (ok && !solved ? ' hit' : bad) + (k === active ? ' active' : ''), disabled: ok, 'aria-label': v === null ? 'Пусто' : SKY_ONE[v],
-                onclick: () => { active = k; clue = null; draw(); },
+                onclick: () => turn(k),
               }, v === null ? '' : skyMark(v));
           })),
           ok ? (solved ? solution('Решение показано.') : feedback(true, 'Верно. Все на своих местах.'))
-            : clue || (text ? el('p', { class: 'note miss', role: 'status' }, text) : el('p', { class: 'hint' }, 'Нажмите на клетку и выберите, что в ней.')),
+            : clue || (text ? el('p', { class: 'note miss', role: 'status' }, text) : el('p', { class: 'hint' }, 'Нажмите ещё раз, чтобы сменить.')),
           el('div', { class: 'spacer' }),
-          // The two signs stay at hand, however long the hint above is.
-          ok ? el('button', { class: 'btn primary', onclick: () => { at++; next(); } }, 'Дальше')
-            : el('div', { class: 'heavens' },
-              [SUN, MOON].map((v) => el('button', { class: 'btn', disabled: active === -1, onclick: () => put(v) }, skyMark(v), el('span', {}, ['Солнце', 'Луна'][v]))),
-              el('button', { class: 'btn', disabled: active === -1 || g[active] === null, onclick: () => put(null) }, 'Стереть')),
+          ok ? el('button', { class: 'btn primary', onclick: () => { at++; next(); } }, 'Дальше') : null,
         );
       }
     }
   },
 });
-
-/* ---------- in order ---------- */
-
-// Six steps each, and no two of them can change places. Easier levels leave some steps out: the order stays true.
-const ORDERS = [
-  { name: 'Чай', steps: ['Налить воду в чайник', 'Включить чайник', 'Дождаться кипения', 'Залить заварку', 'Разлить чай по чашкам', 'Выпить чай'] },
-  { name: 'Цветок из семечка', steps: ['Выкопать лунку', 'Положить семечко', 'Засыпать землёй', 'Увидеть росток', 'Дождаться бутона', 'Срезать цветок'] },
-  { name: 'Год, начиная с января', steps: ['Новогодний праздник', 'Тает снег', 'Цветут яблони', 'Созревают помидоры', 'Желтеют листья', 'Выпадает первый снег'] },
-  { name: 'Письмо', steps: ['Написать письмо', 'Положить в конверт', 'Заклеить конверт', 'Опустить в ящик', 'Почтальон принёс', 'Письмо прочитали'] },
-  { name: 'Стирка', steps: ['Загрузить машину', 'Включить стирку', 'Достать мокрое бельё', 'Развесить бельё', 'Снять сухое бельё', 'Убрать в шкаф'] },
-  { name: 'Пирог', steps: ['Замесить тесто', 'Раскатать тесто', 'Положить начинку', 'Поставить в духовку', 'Достать пирог', 'Разрезать пирог'] },
-  { name: 'Хлеб', steps: ['Посеять пшеницу', 'Собрать урожай', 'Смолоть муку', 'Замесить тесто', 'Испечь хлеб', 'Отрезать ломтик'] },
-  { name: 'Поездка', steps: ['Купить билет', 'Выйти на перрон', 'Сесть в поезд', 'Выйти на своей станции', 'Дойти до гостиницы', 'Лечь спать в номере'] },
-];
 
 // Numbered places: a taken-out thing leaves its number free, the next one gets the first free number.
 function trimPlaces(put) { let n = put.length; while (n && put[n - 1] === null) n--; return put.slice(0, n); }
 function putNext(put, x) { const k = put.indexOf(null); return k === -1 ? put.concat(x) : put.map((v, i) => (i === k ? x : v)); }
 function takeOut(put, x) { return trimPlaces(put.map((v) => (v === x ? null : v))); }
 function keepRight(put, right) { return trimPlaces(put.map((v, i) => (v === right[i] ? v : null))); }
-
-register({
-  id: 'order', domain: 'Логика', title: 'Расставьте по порядку', isNew: true,
-  intro: 'Нажимайте на строки по порядку: что сначала, что потом.',
-  run(ctx) {
-    const size = byLevel(4, 5, 6), sets = [0, 1].map(() => fresh('order', ORDERS.map((o) => o.name)));
-    let n = 0;
-    next();
-    function next() {
-      if (n >= sets.length) return ctx.finish();
-      const set = ORDERS.find((o) => o.name === sets[n]);
-      const keep = sample([0, 1, 2, 3, 4, 5], size).sort((a, b) => a - b), right = keep.map((i) => set.steps[i]);
-      let rowsNow;
-      do { rowsNow = shuffle(right); } while (rowsNow.join() === right.join());
-      let put = [], checked = false, ok = false, solved = false;
-      draw();
-      function hint() {
-        const k = right.findIndex((s, i) => put[i] !== s);
-        put = putNext(keepRight(put, right), right[k]);
-        draw();
-        Motion.swell([...app.querySelectorAll('.step')][rowsNow.indexOf(right[k])], 60);
-      }
-      function draw() {
-        const full = put.length === size && !put.includes(null), miss = checked && !ok && !solved, list = checked && !miss ? right : rowsNow;
-        show(
-          ctx.head('Что сначала, что потом?', checked ? null : {
-            hint: put.length === size && put.join() === right.join() ? null : hint,
-            solve: () => { solved = checked = true; draw(); },
-          }),
-          counter(n, sets.length, 'История'),
-          el('p', { class: 'topic' }, set.name),
-          el('div', { class: 'orders' }, list.map((s, i) => {
-            const at = checked && !miss ? i : put.indexOf(s), bad = miss && right[at] !== s;
-            return el('button', {
-              class: 'btn step' + (at !== -1 ? ' set' : '') + (checked && !solved ? (bad ? ' wrong' : ' right') : ''), disabled: checked,
-              onclick: () => { put = at === -1 ? putNext(put, s) : takeOut(put, s); draw(); },
-            }, el('span', { class: 'num' }, at === -1 ? '' : at + 1), el('span', {}, s));
-          })),
-          checked ? (solved ? solution('Вот верный порядок.') : feedback(ok, ok ? 'Верно.' : MISS))
-            : hintLine(full ? 'Чтобы убрать номер, нажмите на строку.' : n === 0 && !put.length && 'Нажмите на то, что было сначала.'),
-          checked || !put.length || full ? null : wipeButton(() => { put = []; draw(); }),
-          el('div', { class: 'spacer' }),
-          miss ? fixRow(() => { checked = false; put = keepRight(put, right); draw(); }, () => { solved = true; draw(); }) : checked
-            ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
-            : el('button', { class: 'btn primary', disabled: !full, onclick: () => { ok = put.join() === right.join(); checked = true; draw(); } }, 'Проверить'),
-        );
-      }
-    }
-  },
-});

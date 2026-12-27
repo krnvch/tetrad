@@ -13,8 +13,8 @@ function canForm(word, letters) {
 }
 
 // How many words to find and how long they have to be.
-const WORDS_TASK = [{ goal: 4, min: 3 }, { goal: 5, min: 3 }, { goal: 5, min: 4 }];
-const letterCount = (n) => (n === 3 ? 'три буквы' : 'четыре буквы');
+const WORDS_TASK = [{ goal: 4, min: 3 }, { goal: 5, min: 3 }, { goal: 5, min: 4 }, { goal: 5, min: 5 }];
+const letterCount = (n) => (n === 3 ? 'три буквы' : n === 4 ? 'четыре буквы' : 'пять букв');
 // Accepted answers: common nouns, nominative. Hand-made lists, filtered to what the letters allow.
 const BASE_WORDS = {
   'САДОВНИК': [
@@ -79,7 +79,7 @@ register({
           onclick: () => { picked.push(k); msg = null; draw(); },
         }, ch))),
         complete ? null : el('div', { class: 'row' },
-          el('button', { class: 'btn', disabled: picked.length === 0, onclick: () => { picked.pop(); msg = null; draw(); } }, 'Стереть'),
+          el('button', { class: 'btn', disabled: picked.length === 0, onclick: () => { picked.pop(); msg = null; draw(); } }, eraseLabel()),
           el('button', { class: 'btn' + (picked.length >= min ? ' primary' : ''), disabled: picked.length === 0, onclick: add }, 'Добавить'),
         ),
         complete ? feedback(true, 'Все ' + (goal < 5 ? 'четыре слова' : 'пять слов') + ' найдены.') : msg || tipWord || el('p', { class: 'hint' }, tip || '\u00a0'),
@@ -110,6 +110,7 @@ register({
 const ANAGRAMS = {
   short: ['ЛЕЙКА', 'ВИШНЯ', 'БУКЕТ', 'ГРУША', 'СЛИВА', 'АСТРА', 'ЛИЛИЯ', 'УКРОП', 'ШЛАНГ'],
   long: ['ГРЯДКА', 'КЛУМБА', 'ТЕПЛИЦА', 'РОМАШКА', 'ЛАНДЫШ', 'КАЛИТКА', 'СИРЕНЬ', 'УРОЖАЙ', 'РАССАДА', 'ЛОПАТА', 'КАПУСТА', 'ОГУРЕЦ'],
+  huge: ['ПОДСОЛНУХ', 'ВИНОГРАД', 'ПЕТРУШКА', 'СМОРОДИНА', 'КРЫЖОВНИК', 'ОДУВАНЧИК', 'ЗЕМЛЯНИКА', 'КАРТОФЕЛЬ', 'КУКУРУЗА', 'САДОВНИК', 'КОРЗИНКА', 'ЛЕСТНИЦА'],   // eight letters or nine
 };
 // The same letters make another true word.
 const ANAGRAM_TWINS = { 'РОМАШКА': ['МОШКАРА'], 'СЛИВА': ['ВИСЛА'] };
@@ -118,7 +119,7 @@ register({
   id: 'anagram', domain: 'Речь', title: 'Анаграмма',
   intro: 'Буквы перемешаны. Соберите из них слово.',
   run(ctx) {
-    const items = freshSome('anagram' + (state.level > 1 ? 2 : 1), byLevel(ANAGRAMS.short, ANAGRAMS.long, ANAGRAMS.long), 3);
+    const items = freshSome('anagram' + (state.level > 3 ? 4 : state.level > 1 ? 2 : 1), byLevel(ANAGRAMS.short, ANAGRAMS.long, ANAGRAMS.long, ANAGRAMS.huge), 3);
     let n = 0;
     next();
 
@@ -159,7 +160,7 @@ register({
           checked
             ? (solved ? solution('Это слово: ' + target + '.') : feedback(ok, ok ? (word === target ? 'Верно.' : 'Верно. Есть и другое слово: ' + target + '.') : AGAIN))
             : [
-              el('button', { class: 'btn', disabled: picked.length === 0, onclick: () => { picked.pop(); draw(); } }, 'Стереть'),
+              el('button', { class: 'btn', disabled: picked.length === 0, onclick: () => { picked.pop(); draw(); } }, eraseLabel()),
               hintLine(n === 0 && !full && 'Нажимайте на буквы по порядку.'),
             ],
           el('div', { class: 'spacer' }),
@@ -187,18 +188,20 @@ register({
 // Checked by hand: with the vowels before the ending hidden, only one word fits.
 const GAP_WORDS = ['ТЮЛЬПАН', 'ГЕОРГИН', 'ПОДСОЛНУХ', 'СМОРОДИНА', 'КРЫЖОВНИК', 'ПЕТРУШКА', 'ГЛАДИОЛУС', 'НАСТУРЦИЯ', 'СКАМЕЙКА', 'ПАЛИСАДНИК', 'ВИНОГРАД', 'ОРХИДЕЯ', 'ОДУВАНЧИК', 'КОЛОКОЛЬЧИК'];
 const GAP_SHORT = ['ЛАНДЫШ', 'КАШТАН', 'ЖАСМИН', 'ОГУРЕЦ', 'СИРЕНЬ', 'ФИАЛКА', 'РЕДИСКА', 'КАПУСТА', 'ТОПОЛЬ', 'ВАСИЛЁК', 'КУВШИН'];
+// Long words: with four letters hidden there is still only one that fits.
+const GAP_LONG = ['ПОДСОЛНУХ', 'СМОРОДИНА', 'КРЫЖОВНИК', 'ГЛАДИОЛУС', 'НАСТУРЦИЯ', 'ПАЛИСАДНИК', 'ОДУВАНЧИК', 'ВИНОГРАД', 'ЗЕМЛЯНИКА', 'ПЕТРУШКА'];
 const VOWELS = 'АЕЁИОУЫЭЮЯ';
 
-// Level 3 hides a consonant too.
+// Step 3 hides a consonant too, step 4 hides two.
 function makeGaps(word) {
   // The last letter stays: without it ВИШНЯ and ВИШНИ are both right.
   const vowelPos = word.split('').map((ch, i) => (VOWELS.includes(ch) && i < word.length - 1 ? i : -1)).filter((i) => i >= 0);
   const solid = word.split('').map((ch, i) => (i && !VOWELS.includes(ch) && ch !== 'Ь' ? i : -1)).filter((i) => i >= 0);
-  const hard = state.level === 3;
-  const gaps = sample(vowelPos, 2).concat(hard ? sample(solid, 1) : []).sort((a, b) => a - b);
+  const hard = state.level > 2, more = state.level > 3;
+  const gaps = sample(vowelPos, 2).concat(hard ? sample(solid, more ? 2 : 1) : []).sort((a, b) => a - b);
   const right = gaps.map((i) => word[i]);
   // Е and Ё never stand together: many people read them as one letter.
-  const extra = shuffle((hard ? 'АЕИОУРСТНЛК' : right.includes('Ё') ? VOWELS.replace('Е', '') : VOWELS.replace('Ё', '')).split('').filter((v) => !right.includes(v) && !(v === 'Е' && right.includes('Ё')))).slice(0, 6 - uniq(right).length);
+  const extra = shuffle((hard ? 'АЕИОУРСТНЛК' : right.includes('Ё') ? VOWELS.replace('Е', '') : VOWELS.replace('Ё', '')).split('').filter((v) => !right.includes(v) && !(v === 'Е' && right.includes('Ё')))).slice(0, (more ? 8 : 6) - uniq(right).length);
   return {
     parts: word.split('').map((ch, i) => (gaps.includes(i) ? null : ch)),
     options: shuffle(uniq(right).concat(extra)),
@@ -212,7 +215,7 @@ register({
   id: 'gaps', domain: 'Речь', title: 'Пропущенные буквы',
   intro: 'В слове пропущены буквы. Вставьте их.',
   run(ctx) {
-    slotFill(ctx, freshSome('gaps' + (state.level > 1 ? 2 : 1), state.level === 1 ? GAP_SHORT : GAP_WORDS, 4).map(makeGaps), { instruction: 'Вставьте буквы.', word: 'Слово', kind: 'letters', what: 'букву' });
+    slotFill(ctx, freshSome('gaps' + (state.level > 3 ? 4 : state.level > 1 ? 2 : 1), byLevel(GAP_SHORT, GAP_WORDS, GAP_WORDS, GAP_LONG), 4).map(makeGaps), { instruction: 'Вставьте буквы.', word: 'Слово', kind: 'letters', what: 'букву' });
   },
 });
 
@@ -260,14 +263,30 @@ const ODD = [
     { w: ['масло', 'сыр', 'творог', 'мёд'], r: 'мёд', note: 'Мёд делают пчёлы, остальное — из молока.' },
     { w: ['ласточка', 'соловей', 'журавль', 'воробей'], r: 'воробей', note: 'Воробей зимует дома, остальные улетают.' },
   ],
+  // Step 4: not words but pairs. One has to name what ties the two words together.
+  [
+    { w: ['букет — цветок', 'стая — птица', 'лес — дерево', 'чашка — ложка'], r: 'чашка — ложка', note: 'В остальных парах целое и то, из чего оно состоит.' },
+    { w: ['врач — больница', 'учитель — школа', 'повар — кухня', 'моряк — рыбак'], r: 'моряк — рыбак', note: 'Остальные пары: кто и где работает.' },
+    { w: ['зима — лето', 'день — ночь', 'мороз — жара', 'дождь — зонт'], r: 'дождь — зонт', note: 'В остальных парах противоположности.' },
+    { w: ['пчела — мёд', 'корова — молоко', 'курица — яйцо', 'лошадь — сено'], r: 'лошадь — сено', note: 'Мёд, молоко и яйца человек получает от них. Сено лошадь ест.' },
+    { w: ['молоток — гвоздь', 'ключ — замок', 'отвёртка — шуруп', 'топор — пила'], r: 'топор — пила', note: 'В остальных парах инструмент и то, к чему он подходит.' },
+    { w: ['щенок — собака', 'котёнок — кошка', 'телёнок — корова', 'воробей — ворона'], r: 'воробей — ворона', note: 'В остальных парах детёныш и взрослый.' },
+    { w: ['хлеб — мука', 'сыр — молоко', 'вино — виноград', 'чай — чашка'], r: 'чай — чашка', note: 'В остальных парах: что и из чего сделано.' },
+    { w: ['глаз — видеть', 'ухо — слышать', 'нос — нюхать', 'рука — палец'], r: 'рука — палец', note: 'В остальных парах орган и что он делает.' },
+    { w: ['медведь — берлога', 'птица — гнездо', 'лиса — нора', 'заяц — морковь'], r: 'заяц — морковь', note: 'В остальных парах зверь или птица и дом.' },
+    { w: ['год — месяц', 'неделя — день', 'час — минута', 'утро — вечер'], r: 'утро — вечер', note: 'В остальных парах целое и его часть.' },
+    { w: ['маляр — кисть', 'дворник — метла', 'дровосек — топор', 'портной — костюм'], r: 'портной — костюм', note: 'В остальных парах работник и его инструмент.' },
+    { w: ['большой — огромный', 'холодный — ледяной', 'старый — древний', 'смелый — трусливый'], r: 'смелый — трусливый', note: 'В остальных парах второе слово сильнее первого.' },
+  ],
 ];
 
 register({
   id: 'odd', domain: 'Речь', title: 'Лишнее слово',
   intro: 'Три слова связаны по смыслу, одно лишнее. Найдите его.',
   run(ctx) {
-    quiz(ctx, freshSome('odd' + state.level, ODD[state.level - 1].map((o) => o.r), 4).map((r) => ODD[state.level - 1].find((o) => o.r === r)).map((o) => ({ prompt: 'Какое слово лишнее?', options: shuffle(o.w), right: o.r, note: o.note })),
-      { instruction: 'Найдите лишнее слово.', word: 'Вопрос', hint: 'Нажмите на лишнее слово.', grid: true, help: true, tip: 'Три слова — из одной группы. Зачёркнутые точно не лишние.' });
+    quiz(ctx, freshSome('odd' + state.level, ODD[state.level - 1].map((o) => o.r), 4).map((r) => ODD[state.level - 1].find((o) => o.r === r)).map((o) => ({ prompt: state.level > 3 ? 'Какая пара лишняя?' : 'Какое слово лишнее?', options: shuffle(o.w), right: o.r, note: o.note })),
+      state.level > 3 ? { instruction: 'Найдите лишнюю пару.', word: 'Вопрос', hint: 'Три пары связаны одинаково, одна по-другому.', help: true, tip: 'Зачёркнутые точно не лишние. Чем связаны слова в них?' }
+        : { instruction: 'Найдите лишнее слово.', word: 'Вопрос', hint: 'Нажмите на лишнее слово.', grid: true, help: true, tip: 'Три слова — из одной группы. Зачёркнутые точно не лишние.' });
   },
 });
 
@@ -294,15 +313,36 @@ const PROVERBS = [
   { s: 'Не всё то золото, …', r: 'что блестит', w: ['что дорого', 'что жёлтое', 'что лежит в сундуке'] },
 ];
 
+// Word order in Russian is free: these orders are right as well, for a beginning and for an ending.
+const SAME_WORDS = {
+  'готовь сани летом': ['готовь летом сани', 'летом готовь сани', 'летом сани готовь', 'сани готовь летом', 'сани летом готовь'],
+  'семь раз отмерь': ['отмерь семь раз'], 'один раз отрежь': ['отрежь один раз', 'раз отрежь один'], 'а телегу зимой': ['а зимой телегу'],
+  'цыплят по осени': ['по осени цыплят'], 'без труда не вытащишь': ['не вытащишь без труда'], 'и рыбку из пруда': ['из пруда и рыбку', 'и из пруда рыбку'],
+  'старый друг лучше': ['лучше старый друг', 'друг старый лучше'], 'вода не течёт': ['не течёт вода'],
+  'в гостях хорошо': ['хорошо в гостях'], 'а дома лучше': ['а лучше дома'],
+  'не красна изба углами': ['изба не красна углами', 'изба красна не углами', 'не углами красна изба', 'не углами изба красна', 'не красна углами изба', 'изба не углами красна', 'красна изба не углами', 'красна не углами изба', 'углами изба не красна', 'углами не красна изба'],
+  'а красна пирогами': ['а пирогами красна'], 'по одёжке встречают': ['встречают по одёжке'], 'по уму провожают': ['провожают по уму'],
+  'лучше синица в руках': ['синица в руках лучше', 'лучше в руках синица', 'в руках синица лучше', 'в руках лучше синица', 'синица лучше в руках'], 'чем журавль в небе': ['чем в небе журавль'],
+  'слово не воробей': ['не воробей слово'], 'не имей сто рублей': ['сто рублей не имей'], 'а имей сто друзей': ['а сто друзей имей'], 'люби и саночки возить': ['люби и возить саночки', 'и саночки возить люби', 'и саночки люби возить', 'саночки и возить люби', 'люби саночки и возить'],
+  'не всё то золото': ['то не всё золото', 'то золото не всё', 'не всё золото то'],
+};
 // Cut an ending into words. Level 3 adds two words from the wrong endings.
 const bare = (t) => t.toLowerCase().split(/[^а-яё]+/).filter(Boolean);
 // Three words or more: two words are no puzzle.
+// Step 4 goes backward: the ending is shown, the beginning has to be put together.
 function puzzleLines(kind, list, count) {
+  if (state.level > 3) {
+    const long = list.filter((p) => bare(p.s).length > 2 && bare(p.s).length < 7);
+    return freshSome(kind + '4', long.map((p) => p.s), count).map((s) => long.find((p) => p.s === s)).map((p) => {
+      const words = bare(p.s), others = uniq(bare((p.ws || list.filter((x) => x !== p).map((x) => x.s)).join(' '))).filter((w) => w.length > 2 && !words.includes(w));
+      return { prompt: '… ' + p.r + (/[?!]$/.test(p.r) ? '' : '.'), words, alts: SAME_WORDS[words.join(' ')], extra: sample(others, 2), full: p.s, note: p.by || p.s.replace(/\s*…$/, '') + ' ' + p.r + '.' };
+    });
+  }
   const long = list.filter((p) => bare(p.r).length > 2);
   return freshSome(kind, long.map((p) => p.s), count).map((s) => long.find((p) => p.s === s)).map((p) => {
     const words = bare(p.r);
     const others = uniq(bare(p.w.join(' '))).filter((w) => w.length > 2 && !words.includes(w));
-    return { prompt: p.s, words, extra: state.level === 3 ? sample(others, 2) : [], full: p.r.replace(/[!.,]+$/, ''), note: p.by };
+    return { prompt: p.s, words, alts: SAME_WORDS[words.join(' ')], extra: state.level === 3 ? sample(others, 2) : [], full: p.r.replace(/[!.,]+$/, ''), note: p.by };
   });
 }
 
@@ -310,7 +350,7 @@ register({
   id: 'proverb', domain: 'Речь', title: 'Закончите пословицу',
   intro: 'Закончите пословицу.',
   run(ctx) {
-    if (state.level > 1) return assemble(ctx, puzzleLines('proverb', PROVERBS, 3), { instruction: 'Соберите окончание из слов.', word: 'Пословица' });
+    if (state.level > 1) return assemble(ctx, puzzleLines('proverb', PROVERBS, 3), { instruction: state.level > 3 ? 'Соберите начало пословицы.' : 'Соберите окончание из слов.', word: 'Пословица' });
     quiz(ctx, freshSome('proverb1', PROVERBS.map((p) => p.s), 3).map((s) => PROVERBS.find((p) => p.s === s)).map((p) => ({ prompt: p.s, options: shuffle([p.r].concat(p.w)), right: p.r })),
       { instruction: 'Закончите пословицу.', word: 'Пословица', hint: 'Нажмите на верное окончание.', help: true });
   },

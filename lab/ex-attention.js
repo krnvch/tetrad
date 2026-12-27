@@ -53,7 +53,7 @@ const upTo = (n, red) => Array.from({ length: n }, (_, k) => ({ n: k + 1, red: !
 register({
   id: 'schulte', domain: 'Внимание', title: 'Таблица чисел',
   intro: 'Найдите числа по порядку.',
-  pick: () => byLevel('schulte-25', fresh('schulte', ['schulte-back', 'schulte-36']), 'schulte-two'),
+  pick: () => byLevel('schulte-25', fresh('schulte', ['schulte-back', 'schulte-36']), 'schulte-two', 'schulte-turn'),
 });
 register({
   id: 'schulte-25', domain: 'Внимание', title: 'Таблица: от 1 до 25', hidden: true,
@@ -76,8 +76,15 @@ register({
   run(ctx) { schulteRun(ctx, { two: true, title: 'Белые по порядку, красные обратно.', order: upTo(18).concat(upTo(18, true).reverse()) }); },
 });
 
+// Two counts at once: one goes up, the other goes down.
+register({
+  id: 'schulte-turn', domain: 'Внимание', title: 'Таблица: по очереди', hidden: true,
+  intro: 'По очереди: белое 1, красное 18, белое 2, красное 17 и так далее.',
+  run(ctx) { const down = upTo(18, true).reverse(); schulteRun(ctx, { two: true, title: 'По очереди: белое вверх, красное вниз.', order: upTo(18).flatMap((t, i) => [t, down[i]]) }); },
+});
+
 // Find the one sign that differs.
-// Level 1: the difference is easy to see. Level 2: a small one. Level 3: the same, and more signs.
+// Step 1: the difference is easy to see. Step 2: a small one. Step 3: the same, and more signs. Step 4: two of them.
 const CLEAR = [['О', 'С'], ['Г', 'Т'], ['Х', 'Ж'], ['Ч', 'У'], ['П', 'Л'], ['6', '9'], ['К', 'Н']];
 const LOOKALIKE = [['Ш', 'Щ'], ['И', 'Й'], ['Е', 'Ё'], ['З', 'Э'], ['Ь', 'Ъ'], ['Б', 'В'], ['3', '8'], ['Ц', 'Щ']];
 
@@ -86,22 +93,23 @@ register({
   intro: 'Все знаки одинаковые, кроме одного. Найдите его.',
   run(ctx) {
     const rounds = sample(state.level === 1 ? CLEAR : LOOKALIKE, 5);
-    const size = byLevel(20, 20, 30);
+    const size = byLevel(20, 20, 30), two = state.level > 3;
     let n = 0;
     next();
 
     function next() {
       if (n >= rounds.length) return ctx.finish();
       const [a, b] = shuffle(rounds[n]);
-      const spot = rnd(0, size - 1);
-      let found = false, miss = false, where = null;
+      const spots = sample(Array.from({ length: size }, (_, k) => k), two ? 2 : 1), got = new Set();
+      let found = false, miss = false, where = null, spot = spots[0];
       draw();
 
       function draw() {
         show(
-          ctx.head('Найдите знак, который отличается.', found ? null : {
+          ctx.head(two ? 'Найдите два других знака.' : 'Найдите знак, который отличается.', found ? null : {
             hint: () => {
-              where = 'Он ' + ['в первой', 'во второй', 'в третьей', 'в четвёртой', 'в пятой', 'в шестой'][Math.floor(spot / 5)] + ' строке.';
+              spot = spots.find((k) => !got.has(k));
+              where = (two && !got.size ? 'Один ' : 'Он ') + ['в первой', 'во второй', 'в третьей', 'в четвёртой', 'в пятой', 'в шестой'][Math.floor(spot / 5)] + ' строке.';
               miss = false;
               draw();
               app.querySelectorAll('.signs .lane').forEach((n, i) => Motion.swell(n, 100 + i * 90));
@@ -109,11 +117,11 @@ register({
           }),
           counter(n, rounds.length, 'Поле'),
           el('div', { class: 'signs' + (size > 20 ? ' six' : '') }, Array.from({ length: size }, (_, k) => el('button', {
-            class: 'cell' + (found && k === spot ? ' hit' : '') + (where && !found && Math.floor(k / 5) === Math.floor(spot / 5) ? ' lane' : ''),
+            class: 'cell' + (got.has(k) ? ' hit' : '') + (where && !found && Math.floor(k / 5) === Math.floor(spot / 5) ? ' lane' : ''),
             disabled: found,
-            onclick: () => { if (k === spot) found = true; else miss = true; draw(); },
-          }, k === spot ? b : a))),
-          found ? feedback(true, 'Верно.') : miss ? feedback(false, 'Это такой же знак, как остальные. Поищите ещё.') : where ? clueBox(where) : el('p', { class: 'hint' }, 'Нажмите на знак, который не такой, как все.'),
+            onclick: () => { miss = !spots.includes(k); if (!miss) { got.add(k); where = null; found = got.size === spots.length; } draw(); },
+          }, spots.includes(k) ? b : a))),
+          found ? feedback(true, 'Верно.') : miss ? feedback(false, 'Это такой же знак, как остальные. Поищите ещё.') : where ? clueBox(where) : el('p', { class: 'hint' }, two ? (got.size ? 'Есть один. Найдите второй.' : 'Два знака не такие, как все. Они одинаковые.') : 'Нажмите на знак, который не такой, как все.'),
           el('div', { class: 'spacer' }),
           found ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше') : null,
         );

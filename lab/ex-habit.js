@@ -26,8 +26,15 @@ const LIFE_SETS = [
     { name: 'дом', items: [['📎', 'скрепка'], ['✏️', 'карандаш'], ['🎻', 'скрипка'], ['🪑', 'стул'], ['🚪', 'дверь']] },
     { name: 'птицы', items: [['🐝', 'пчела'], ['🐦', 'воробей'], ['🐓', 'петух'], ['🦢', 'лебедь'], ['🐎', 'лошадь']] },
   ],
+  // Step 4: seven things.
+  [
+    { name: 'звери', items: [['🐞', 'жучок'], ['🐁', 'мышь'], ['🐈', 'кошка'], ['🦊', 'лиса'], ['🐺', 'волк'], ['🐎', 'лошадь'], ['🐘', 'слон']] },
+    { name: 'дорога', items: [['💍', 'кольцо'], ['📖', 'книга'], ['🧳', 'чемодан'], ['🚲', 'велосипед'], ['🚗', 'машина'], ['🚌', 'автобус'], ['🚢', 'корабль']] },
+    { name: 'дом', items: [['📎', 'скрепка'], ['✏️', 'карандаш'], ['🎻', 'скрипка'], ['🪑', 'стул'], ['🚪', 'дверь'], ['🚗', 'машина'], ['🏠', 'дом']] },
+    { name: 'сад', items: [['🫐', 'черника'], ['🍒', 'вишня'], ['🍋', 'лимон'], ['🍍', 'ананас'], ['🪑', 'стул'], ['🚪', 'дверь'], ['🌳', 'дерево']] },
+  ],
 ];
-const DRAWN = [1.35, 1.95, 2.65, 3.4, 4.3];   // rem
+const DRAWN = [1.35, 1.95, 2.65, 3.4, 4.3], DRAWN_SEVEN = [1.2, 1.5, 1.9, 2.3, 2.75, 3.2, 3.7];   // rem
 
 function lifeCard([pic, name], size) {
   return [el('span', { class: 'pic', style: 'font-size: ' + size + 'rem' }, pic), el('span', {}, name)];
@@ -44,39 +51,39 @@ register({
 
     function next() {
       if (n >= total) return ctx.finish();
-      const right = sets.find((s) => s.name === names[n]).items;
+      const right = sets.find((s) => s.name === names[n]).items, all = right.map((_, i) => i), last = all.length - 1, sizes = last > 4 ? DRAWN_SEVEN : DRAWN;
       // The smallest thing is drawn as one of the two largest, and the other way round.
       let drawn;
-      do { drawn = shuffle([0, 1, 2, 3, 4]); } while (drawn[0] < 3 || drawn[4] > 1);
+      do { drawn = shuffle(all); } while (drawn[0] < last - 1 || drawn[last] > 1);
       let places;
-      do { places = shuffle([0, 1, 2, 3, 4]); } while (places.every((p, i) => p === i));
+      do { places = shuffle(all); } while (places.every((p, i) => p === i));
       let put = [], checked = false, solved = false;
       draw();
 
       function hint() {
         let k = 0;
         while (put[k] === k) k++;
-        put = putNext(keepRight(put, [0, 1, 2, 3, 4]), k);
+        put = putNext(keepRight(put, all), k);
         draw();
         Motion.swell(app.querySelectorAll('.lifes .cell')[places.indexOf(k)], 60);
       }
       function draw() {
-        const full = put.length === 5 && !put.includes(null), ok = full && put.every((p, i) => p === i), miss = checked && !ok && !solved, shown = checked && !miss;
+        const full = put.length === all.length && !put.includes(null), ok = full && put.every((p, i) => p === i), miss = checked && !ok && !solved, shown = checked && !miss;
         show(
           ctx.head(shown ? 'Вот как в жизни.' : 'От маленького к большому, как в жизни.', checked ? null : { hint: ok ? null : hint, solve: () => { solved = checked = true; draw(); } }),
           counter(n, total, 'Картинки'),
           // The answer is the same five things in their real order.
-          el('div', { class: 'lifes' + (shown ? ' real' : '') }, (shown ? [0, 1, 2, 3, 4] : places).map((p) => {
+          el('div', { class: 'lifes' + (last > 4 ? ' seven' : '') + (shown ? ' real' : '') }, (shown ? all : places).map((p) => {
             const at = shown ? p : put.indexOf(p), bad = miss && at !== p;
             return el('button', {
               class: 'cell life' + (at !== -1 ? ' set' : '') + (checked && !solved ? (bad ? ' nope' : ' hit') : ''), disabled: checked,
               onclick: () => { put = put.includes(p) ? takeOut(put, p) : putNext(put, p); draw(); },
-            }, lifeCard(right[p], DRAWN[shown ? p : drawn[p]]), at === -1 ? null : el('span', { class: 'tick' }, at + 1));
+            }, lifeCard(right[p], sizes[shown ? p : drawn[p]]), at === -1 ? null : el('span', { class: 'tick' }, at + 1));
           })),
           checked ? (solved ? solution('Показан верный порядок.') : feedback(ok, ok ? 'Верно.' : MISS))
             : hintLine(full ? 'Чтобы убрать номер, нажмите на картинку.' : n === 0 && !put.length && 'Начните с самого маленького в жизни.'),
           el('div', { class: 'spacer' }),
-          miss ? fixRow(() => { checked = false; put = keepRight(put, [0, 1, 2, 3, 4]); draw(); }, () => { solved = true; draw(); }) : checked
+          miss ? fixRow(() => { checked = false; put = keepRight(put, all); draw(); }, () => { solved = true; draw(); }) : checked
             ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
             : el('button', { class: 'btn primary', disabled: !full, onclick: () => { checked = true; draw(); } }, 'Проверить'),
         );
@@ -98,6 +105,14 @@ const CHASERS = [
   { name: 'девочка', who: ['девочка', 'девочку', 'девочки', 'девочкой'], prey: ['бабочка', 'бабочку', 'бабочки', 'бабочкой'] },
   { name: 'бабушка', who: ['бабушка', 'бабушку', 'бабушки', 'бабушкой'], prey: ['курица', 'курицу', 'курицы', 'курицей'] },
 ];
+// Who runs in front and who runs after, as a picture: for the sample and the hint. The animals look to the left, so they run to the left.
+const RUNNER = { 'кошка': '🐈', 'собака': '🐕', 'лиса': '🦊', 'акула': '🦈', 'сова': '🦉', 'девочка': '👧', 'бабушка': '👵', 'мышка': '🐁', 'белка': '🐿️', 'утка': '🦆', 'рыбка': '🐟', 'бабочка': '🦋', 'курица': '🐔', 'волк': '🐺', 'зайчик': '🐇' };
+function chasePicture(ahead, behind) {
+  const s = svgEl('svg', { viewBox: '0 0 44 32', 'aria-hidden': 'true' });
+  s.append(svgEl('path', { d: 'M4 8H40M12 16H40M4 24H40', stroke: 'currentColor', 'stroke-width': 3, 'stroke-linecap': 'round', fill: 'none' }));
+  return el('div', { class: 'chase', role: 'img', 'aria-label': 'Убегает ' + ahead + ', догоняет ' + behind },
+    el('span', {}, el('i', {}, RUNNER[ahead]), 'убегает'), s, el('span', {}, el('i', {}, RUNNER[behind]), 'догоняет'));
+}
 // a runs after b
 const CHASE = [
   [
@@ -144,10 +159,30 @@ function doerItems(count) {
   });
 }
 
+// Step 4: three people and two deeds in one sentence.
+function threeItems(count) {
+  const kinds = shuffle(Array.from({ length: count }, (_, i) => i % 6));
+  return kinds.map((kind) => {
+    const [a, b, c] = sample(DOERS, 3), [v, w] = sample(MEETS, 2), inside = kind % 2 === 0;
+    // inside: b met a, a called c. Else: a met c, b called c. The sentence starts with the one who has the «который» part.
+    const text = inside ? a[0] + ', которого ' + v + ' ' + b[0] + ', ' + w + ' ' + c[1] : c[1] + ', которого ' + v + ' ' + a[0] + ', ' + w + ' ' + b[0];
+    const facts = inside ? [[b, v, a], [a, w, c]] : [[a, v, c], [b, w, c]];
+    const [who, verb, whom] = facts[kind < 4 ? kind >> 1 : 0], back = kind > 3 && inside;   // back: ask about the one it was done to
+    const all = shuffle([a, b, c]);
+    return {
+      prompt: [el('p', { class: 'quote' }, capital(text) + '.'), el('p', { class: 'ask' }, back ? 'Кого ' + verb + ' ' + who[0] + '?' : 'Кто ' + verb + ' ' + whom[1] + '?')],
+      options: all.map((p) => capital(p[back ? 1 : 0])), right: capital(back ? whom[1] : who[0]),
+      tip: 'Разделите фразу на две: одна внутри запятых, другая снаружи.',
+      note: facts.map(([p, x, q]) => capital(p[0]) + ' ' + x + ' ' + q[1] + '.').join(' '),
+    };
+  });
+}
+
 register({
-  id: 'whom', domain: 'Чтение', title: 'Кто кого', isNew: true,
-  intro: 'Прочитайте фразы. Всё не так, как обычно.',
+  id: 'whom', domain: 'Чтение', title: 'Хитрые фразы', isNew: true,
+  intro: 'Прочитайте фразы. Здесь всё может быть наоборот.',
   run(ctx) {
+    if (state.level > 3) return quiz(ctx, threeItems(6), { instruction: 'Прочитайте и ответьте.', word: 'Фраза', help: true });
     if (state.level === 3) return quiz(ctx, doerItems(6), { instruction: 'Прочитайте и ответьте.', word: 'Фраза', help: true, grid: true });
     const total = 3, frames = CHASE[state.level - 1], pairs = [];
     while (pairs.length < total) pairs.push(fresh('whom', CHASERS.map((c) => c.name)));
@@ -167,7 +202,7 @@ register({
       function hint() {
         const k = list.findIndex((p, i) => p.right !== picked.has(i));
         clue = clueBox(k !== -1 && picked.has(k) ? 'С этой фразы отметку надо снять. Здесь ' + c.who[0] + ' догоняет.'
-          : 'Кто убегает, того догоняют: «догоняет ' + c.who[1] + '», «гонится за ' + c.who[3] + '».');
+          : 'Вот что в этой фразе. Перечитайте её.', k === -1 ? null : list[k].right ? chasePicture(c.who[0], c.prey[0]) : chasePicture(c.prey[0], c.who[0]));
         draw();
         if (k !== -1) Motion.lift([app.querySelectorAll('.orders .btn')[k]]);
       }

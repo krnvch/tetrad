@@ -31,7 +31,7 @@ register({
     const bank = shuffle(right.concat(state.level > 1 ? parts.filter((p) => p.v).map((p) => p.rival) : []));
     let put = right.map(() => null), active = 0, checked = false, ok = false, solved = false;
 
-    readScreen(ctx, 'Прочитайте вслух.', el('p', { class: 'text' }, plain), 'Готово', 'Потом несколько слов пропадут.', draw);
+    readScreen(ctx, 'Прочитайте вслух.', el('p', { class: 'text' }, plain), 'Вставить слова', 'Потом несколько слов пропадут.', state.level > 3 ? () => sumsFirst(ctx, draw) : draw);
 
     function place(b) {
       put[active] = b;

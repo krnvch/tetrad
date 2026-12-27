@@ -261,6 +261,12 @@ const Motion = (() => {
       appear(li.querySelector('.say'), d + 120, 10);
       if (rail) anim(rail, [{ opacity: 0, transform: 'scaleY(0)' }, { opacity: 1, offset: 0.05 }, { opacity: 1, transform: 'none' }], 520, { delay: d + each - 500, ease: EASE.move });
     });
+    // Places that light up one after another with their lines: a way over a field.
+    box.querySelectorAll('[data-step]').forEach((n) => {
+      const d = start + Number(n.dataset.step) * each + 300;
+      anim(n, [{ backgroundColor: 'var(--card)', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
+      swell(n, d);
+    });
     box.querySelectorAll('.slot.filled, .pcell.ok').forEach((n, i) => {
       const d = steps.length ? start + (i in fills ? fills[i] : steps.length - 1) * each + 480 : start + i * 520;
       anim(n, [{ color: 'transparent', backgroundColor: 'var(--card)', borderColor: LINE }, {}], 320, { delay: d, ease: 'ease' });
@@ -282,9 +288,13 @@ const Motion = (() => {
 
   // The page goes dark, the card comes up from the bottom edge and leaves the same way.
   const CLEAR = 'rgba(11, 26, 48, 0)', away = (card) => 'translateY(' + (innerHeight - rectOf(card).top) + 'px)';
+  // Pip comes up from behind a card. He is heavy: no overshoot.
+  const rise = (n, delay) => anim(n, [{ opacity: 0, transform: 'translateY(30%)' }, { opacity: 1, offset: 0.3 }, { transform: 'none' }], 520, { delay });
+
   function sheetIn(sheet, delay) {
     const card = sheet.firstChild, d = delay || 0;
-    anim(sheet, [{ backgroundColor: CLEAR }, {}], T.sheet, { delay: d, ease: 'ease' });
+    anim(sheet, [{ backgroundColor: CLEAR, backdropFilter: 'blur(0)' }, {}], T.sheet, { delay: d, ease: 'ease' });
+    rise(card.querySelector('.pal'), d + 170);
     anim(card, still.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: away(card) }, { transform: 'none' }], T.sheet, { delay: d, ease: EASE.move });
     sample(sheet, d + 420);
   }
@@ -293,13 +303,11 @@ const Motion = (() => {
     sheet.classList.add('closing');
     const card = sheet.firstChild;
     anim(card, still.matches ? FADE : [{ transform: 'none' }, { transform: away(card) }], T.sheetOut, { ease: EASE.move, last: true });
-    leave(sheet, [{}, { backgroundColor: CLEAR }], T.sheetOut, { ease: 'ease' });
+    leave(sheet, [{}, { backgroundColor: CLEAR, backdropFilter: 'blur(0)' }], T.sheetOut, { ease: 'ease' });
     sheetUntil = performance.now() + T.sheetOut * rate;
   }
 
   function lessonDone(card) {
-    const m = card.querySelector('.mascot');
-    if (m) { m.style.transformOrigin = '50% 90%'; pop(m, 260, 0.7); }
     card.querySelectorAll('.fins > span').forEach((n, i) => pop(n, 520 + i * 70, 0.7));
   }
 
@@ -344,27 +352,11 @@ const Motion = (() => {
     swell(to, end);
   }
 
-  // The hint box: the lamp comes down from the word «Подсказка», lights up, and the text follows.
+  // The hint box: Pip comes up from its edge, and the text follows.
   function light(box) {
-    const lamp = box.querySelector('.bulb');
     anim(box, [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], T.enter, { delay: 40 });
-    appear(box.querySelector('p > span'), 240, 0, 6);
-    const link = [...app.querySelectorAll('.topbar .link')].find((n) => n.textContent === 'Подсказка');
-    if (!lamp || !live()) return;
-    let on = 200;
-    if (link && !still.matches) {
-      const c = lamp.cloneNode(true);
-      c.classList.add('off');
-      on = carry([c], rectOf(link), lamp, 'lampfly', 0, 620, {});
-      anim(lamp, [{ opacity: 0 }, { opacity: 0 }], on, { ease: 'linear' });
-    }
-    anim(lamp.querySelector('path'), [{ fill: 'rgba(255, 200, 40, 0)' }, {}], 260, { delay: on, ease: 'ease' });
-    swell(lamp, on);
-    anim(lamp.querySelector('.rays'), [
-      { opacity: 1, strokeDasharray: '1 1', strokeDashoffset: 1 },
-      { opacity: 1, strokeDasharray: '1 1', strokeDashoffset: 0, offset: 0.4 },
-      { opacity: 0, strokeDasharray: '1 1', strokeDashoffset: 0 },
-    ], 900, { delay: on });
+    rise(box.querySelector('.pal'), 120);
+    appear(box.querySelector('p > span:not(.pal)'), 200, 0, 6);
   }
 
   const tint = (n, delay) => anim(n, [{ backgroundColor: 'var(--card)' }, { backgroundColor: BLUE_BG, offset: 0.25 }, { backgroundColor: BLUE_BG, offset: 0.75 }, {}], 1200, { delay, ease: 'ease' });
@@ -405,7 +397,7 @@ const Motion = (() => {
   }
 
   return {
-    EASE, T, anim, look, play, appear, pop, swell, draw, verdict, veil, sheetIn, sheetOut, lessonDone, fly, press, sweep, tint, lift, run,
+    EASE, T, anim, look, play, appear, pop, swell, draw, verdict, veil, sheetIn, sheetOut, lessonDone, rise, fly, press, sweep, tint, lift, run,
     back() { back = true; },
     mute(v) { muted = v; },
     slow(v) { rate = v; },   // for checking by eye: Motion.slow(5)

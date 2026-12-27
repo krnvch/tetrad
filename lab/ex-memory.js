@@ -54,8 +54,10 @@ const LISTS = [
 
 // A list is written once for all levels: nine words, shown as five, seven or nine.
 const LIST_CUT = [[3, 2, 0], [3, 3, 1], [3, 3, 3]];
+// Step 4: the same nine words, but mixed and without the names of the groups. To group them is now the person's own work.
 function listAt(i, level) {
-  const list = LISTS[i] || LISTS[0], cut = LIST_CUT[(level || state.level) - 1];
+  const list = LISTS[i] || LISTS[0], step = level || state.level, cut = LIST_CUT[Math.min(step, 3) - 1];
+  if (step > 3) return Object.assign({}, list, { groups: [{ name: null, items: shuffle(list.groups.flatMap((g) => g.items)) }] });
   return Object.assign({}, list, { groups: list.groups.map((g, k) => ({ name: g.name, items: g.items.slice(0, cut[k]) })).filter((g) => g.items.length) });
 }
 function nextList() { return Number(fresh('list', LISTS.map((_, i) => String(i)))); }
@@ -69,10 +71,10 @@ function wordTiles(items) {
 function listLearn(ctx, list, done) {
   show(
     ctx.head('Запомните: ' + list.name + '.'),
-    el('p', { class: 'method' }, 'Сложите слова в одну картинку.'),
-    list.groups.map((g) => el('div', { class: 'wgroup' }, el('p', { class: 'wname' }, g.name), wordTiles(g.items))),
+    el('p', { class: 'method' }, list.groups[0].name ? 'Сложите слова в одну картинку.' : 'Разложите слова на группы сами.'),
+    list.groups.map((g) => el('div', { class: 'wgroup' }, g.name ? el('p', { class: 'wname' }, g.name) : null, wordTiles(g.items))),
     el('div', { class: 'spacer' }),
-    el('button', { class: 'btn primary', onclick: done }, 'Готово'),
+    el('button', { class: 'btn primary', onclick: done }, 'Дальше'),
   );
 }
 
@@ -222,21 +224,33 @@ const STORIES = [
   },
 ];
 
+// Step 4: two stories one after the other, then questions about both. The names say which story is meant.
+const STORY_OF = ['Анну', 'Марка', 'Нину', 'Павла', 'Марию', 'Антона'];
+function twoStories(ctx) {
+  const two = freshSome('story', STORIES.map((_, i) => String(i)), 2).map(Number);
+  const ask = () => quiz(ctx, two.flatMap((i) => sample(STORIES[i].q, 3).map((q) => ({ clue: 'История про ' + STORY_OF[i] + '.', prompt: q.prompt, options: shuffle([q.right].concat(q.wrong)), right: q.right }))),
+    { instruction: 'Ответьте по памяти.', word: 'Вопрос' });
+  const read = (n) => readScreen(ctx, n ? 'А теперь вторая.' : 'Прочитайте внимательно.', [counter(n, 2, 'История'), el('p', { class: 'text' }, STORIES[two[n]].text)],
+    n ? 'К вопросам' : 'Дальше', n ? 'Потом будут вопросы по обеим историям.' : null, n ? ask : () => read(1));
+  read(0);
+}
+
 register({
   id: 'story', domain: 'Память', title: 'История и вопросы',
   intro: 'Прочитайте короткую историю. Потом будут вопросы по ней.',
   run(ctx) {
+    if (state.level > 3) return twoStories(ctx);
     const s = STORIES[Number(fresh('story', STORIES.map((_, i) => String(i))))];
     const items = s.q.map((q) => ({ prompt: q.prompt, options: shuffle([q.right].concat(q.wrong)), right: q.right }));
     // Level 1: the text can be opened again. Level 3: sums stand between the text and the questions.
     const questions = () => quiz(ctx, items, { instruction: state.level === 1 ? 'Ответьте на вопрос.' : 'Ответьте по памяти.', word: 'Вопрос', text: state.level === 1 ? s.text : null });
-    const pause = () => numeric(Object.assign({}, ctx, { finish: questions }), [0, 1, 2].map(makeSum), { instruction: 'Сначала три примера.', word: 'Пример', big: true });
+    const pause = () => sumsFirst(ctx, questions);
     show(
       ctx.head('Прочитайте внимательно.'),
       el('p', { class: 'text' }, s.text),
-      el('p', { class: 'hint' }, byLevel('Когда прочитаете, нажмите «Готово». Текст можно будет открыть ещё раз.', 'Когда прочитаете, нажмите «Готово». Текст закроется.', 'Когда прочитаете, нажмите «Готово». Сначала будут примеры, потом вопросы.')),
+      el('p', { class: 'hint' }, byLevel('Потом будут вопросы. Текст можно открыть ещё раз.', 'Потом текст закроется, и будут вопросы.', 'Потом будут примеры, за ними вопросы.')),
       el('div', { class: 'spacer' }),
-      el('button', { class: 'btn primary', onclick: state.level === 3 ? pause : questions }, 'Готово'),
+      el('button', { class: 'btn primary', onclick: state.level === 3 ? pause : questions }, state.level === 3 ? 'К примерам' : 'К вопросам'),
     );
   },
 });
@@ -254,7 +268,8 @@ register({
     const rounds = byLevel(
       [{ plain: 6 }, { plain: 6 }, { plain: 7 }],
       [{ marks: [2, 2] }, { marks: [3, 2] }, { marks: [3, 3] }],
-      [{ marks: [2, 1, 1] }, { marks: [2, 2, 1] }, { marks: [2, 2, 2] }]);
+      [{ marks: [2, 1, 1] }, { marks: [2, 2, 1] }, { marks: [2, 2, 2] }],
+      [{ marks: [2, 2, 2] }, { marks: [3, 2, 2] }, { marks: [3, 3, 2] }]);
     let n = 0;
     next();
 
@@ -322,7 +337,7 @@ register({
           phase === 'mark' ? el('p', { class: 'hint' }, markHint) : null,
           phase === 'miss' ? feedback(false, MISS) : phase === 'done' ? (ok ? feedback(true, 'Верно.') : solution(withMarks ? 'Красным показано, как было.' : 'Точкой отмечено то, что пропущено.')) : null,
           el('div', { class: 'spacer' }),
-          phase === 'look' ? el('button', { class: 'btn primary', onclick: () => { phase = 'mark'; draw(); } }, 'Готово') : null,
+          phase === 'look' ? el('button', { class: 'btn primary', onclick: () => { phase = 'mark'; draw(); } }, 'Отметить клетки') : null,
           phase === 'mark' ? el('button', {
             class: 'btn primary', disabled: marked.size !== count,
             onclick: () => { ok = [...truth].every(([k, t]) => marked.get(k) === t); phase = ok ? 'done' : 'miss'; draw(); },
@@ -348,7 +363,7 @@ register({
   id: 'pairs', domain: 'Память', title: 'Найдите пары',
   intro: 'Карточки лежат рубашкой вверх. Открывайте по две и ищите одинаковые.',
   run(ctx) {
-    const cards = shuffle(byLevel(PIC_MIXED, sample(pick(PIC_SETS), 8), pick(PIC_SETS)).flatMap((p) => [p, p]));
+    const cards = shuffle(byLevel(PIC_MIXED, sample(pick(PIC_SETS), 8), pick(PIC_SETS), sample(uniq(PIC_SETS[0].concat(PIC_SETS[2])), 12)).flatMap((p) => [p, p]));
     const open = new Set();   // matched
     let turned = [];          // currently face up, not matched
     let last = null, misses = 0;

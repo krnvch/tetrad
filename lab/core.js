@@ -21,11 +21,16 @@ const ABOUT = {
   'Рука': 'Вести линию твёрдо',
   'Чтение': 'Читать с выражением',
 };
-// Three levels. The app picks one for each section by itself; by hand it is one for everything.
+// Three levels to choose from. The app picks one for each section by itself; by hand it is one for everything.
+// In the code there are four steps, 1 to 4. Since 2026-12-27 people choose among 2, 3 and 4. Step 1 is the former «лёгкий»:
+// a safety net, only the automatic level can go down there, and it is called «Лёгкий» too.
 // What each level means: docs/08-levels.md, when it changes: docs/14-difficulty-and-catalog.md.
-const LEVELS = [[1, 'Лёгкая'], [2, 'Обычная'], [3, 'Трудная']];
-// byLevel('a', 'b', 'c') gives the value for the level of the open exercise.
-function byLevel(...values) { return values[state.level - 1]; }
+const LEVELS = [[2, 'Лёгкий'], [3, 'Обычный'], [4, 'Сложный']];
+const levelName = (n) => LEVELS[Math.max(0, n - 2)][1];
+// byLevel(net, easy, usual, hard) gives the value for the step of the open exercise. The last value holds for all steps above it.
+function byLevel(...values) { return values[Math.min(state.level, values.length) - 1]; }
+// Something else to think about between the text or the picture and the questions: the hard way to remember.
+function sumsFirst(ctx, go) { numeric(Object.assign({}, ctx, { finish: go }), [0, 1, 2].map(makeSum), { instruction: 'Сначала три примера.', word: 'Пример', big: true }); }
 
 const EX = {};
 const ORDER = [];
@@ -104,6 +109,8 @@ function show(...nodes) {
   const same = key === screenKey;
   if (!same) window.scrollTo(0, 0);
   screenKey = key;
+  const fb = app.querySelector('.feedback');
+  palAtVerdict(fb && (!was || fb.textContent !== was.verdict));
   Motion.play(was, same);
 }
 
@@ -138,7 +145,7 @@ function byTopic(kind, keys) {
 // Sets people remember: the catalog has a shelf of its own and does not touch what waits for the lessons.
 // It works once a kind has enough sets; with a handful everything is shared, the oldest first.
 const SHELF = 10, SHELF_FROM = 20;
-const REMEMBERED = /^(list|story|words|odd\d|order|cloze|wheel\d)$/;
+const REMEMBERED = /^(list|story|painting|words|odd\d|cloze|wheel\d)$/;
 function fresh(kind, all) {
   let keys = byTopic(kind, all);
   if (REMEMBERED.test(kind) && all.length >= SHELF_FROM) {
@@ -178,9 +185,9 @@ function save() {
    past: finished lessons; recent: sets already shown, by kind. */
 
 const freshState = () => ({
-  v: 5, level: 2, auto: true, manual: 2, g: Picker.create(), plan: null, step: 0, res: [], began: null, past: [], shift: 0,
-  list: null, listLevel: 2, recent: {}, turns: {}, seen: {},
-  name: '', photo: '', topics: [], sound: true, melody: false, vibro: true, look: 0, big: false, contrast: false, bell: true, lang: 0,
+  v: 5, scale: 2, level: 3, auto: true, manual: 3, g: Picker.create(), plan: null, step: 0, res: [], began: null, past: [], shift: 0,
+  list: null, listLevel: 3, meet: [], recent: {}, turns: {}, seen: {},
+  name: '', photo: '', topics: [], samples: true, sound: true, melody: false, vibro: true, look: 0, big: false, contrast: false, bell: true, lang: 0,
 });
 
 // Days. A new one starts at four in the morning, so a late evening still counts as the same day.
@@ -204,7 +211,7 @@ function layPlan() {
     state.rested = last.day;
     Object.values(state.g.lvl).forEach((l) => { l.l = Math.max(0, l.l - 1); l.win = []; l.hold = -1; });
   }
-  state.plan = { calm, items: Picker.plan(state.g).map((e) => ({ id: pickId(e, state.g.day), n: e.m.n, lvl: calm ? Math.max(0, e.lvl - 1) : e.lvl, why: e.why, hard: e.hard, fresh: e.fresh, recall: !!e.recall })) };
+  state.plan = { calm, items: Picker.plan(state.g).map((e) => ({ id: pickId(e), n: e.m.n, lvl: calm ? Math.max(0, e.lvl - 1) : e.lvl, why: e.why, hard: e.hard, fresh: e.fresh, recall: !!e.recall })) };
   state.step = 0; state.res = []; state.began = null;
   save();
 }
@@ -215,7 +222,7 @@ function checkPlan() {
   if (!state.plan || (state.step === 0 && state.plan.calm !== calm)) layPlan();
 }
 
-// The level of an exercise, 1 to 3. entry: a place in the lesson, or null when it comes from the catalog.
+// The step of an exercise, 1 to 4 (see LEVELS). entry: a place in the lesson, or null when it comes from the catalog.
 function levelOf(id, entry) {
   if (!state.auto) return state.manual;
   return (entry ? entry.lvl : state.g.lvl[EX[id].domain].l) + 1;
@@ -224,8 +231,8 @@ function levelOf(id, entry) {
 function commonLevel() {
   if (!state.auto) return state.manual;
   const n = [0, 0, 0];
-  Object.values(state.g.lvl).forEach((l) => { n[l.l]++; });
-  return n[1] >= Math.max(n[0], n[2]) ? 2 : n[2] > n[0] ? 3 : 1;
+  Object.values(state.g.lvl).forEach((l) => { n[Math.max(0, l.l - 1)]++; });
+  return n[1] >= Math.max(n[0], n[2]) ? 3 : n[2] > n[0] ? 4 : 2;
 }
 // Switched back to automatic: all sections start from the level that was chosen by hand.
 function setAuto(on) {
@@ -243,7 +250,7 @@ function setManual(n) { state.manual = n; save(); }
    One mark per example. Right at once: 1; with a hint or after a mistake: a half; the answer was opened: 0. */
 
 let cur = { marks: {}, n: null, counted: false, inLesson: false, score: null };
-const UNCOUNTED = ['trace-line', 'trace-shape', 'read', 'list-learn'];
+const UNCOUNTED = ['trace', 'read', 'list-learn'];
 function mark(what) {
   if (cur.n === null && cur.counted) return;   // a summary after all examples
   const m = cur.marks[cur.n || 0] = cur.marks[cur.n || 0] || { slips: 0 };
@@ -256,7 +263,7 @@ function outcome(id) {
   if (cur.score !== null) return { r: cur.score };
   const all = Object.values(cur.marks).filter((m) => m.ok || m.solved || m.slips);
   if (!all.length) return { r: null };
-  const one = all.length === 1, plain = one || ['maze', 'dots', 'tiles'].includes(id);   // a long single puzzle: one hint is not half of the work
+  const one = all.length === 1, plain = one || ['maze', 'tiles'].includes(id);   // a long single puzzle: one hint is not half of the work
   const worth = (m) => (m.solved || !m.ok ? 0 : one ? Math.max(0.5, 1 - m.slips * 0.25) : m.slips ? 0.5 : 1);
   const free = Picker.by(pickName(id)).free;
   const r = free ? all.filter((m) => m.ok && !m.solved).length / all.length : all.reduce((s, m) => s + worth(m), 0) / all.length;
@@ -265,7 +272,7 @@ function outcome(id) {
 
 // The end of a lesson: tell the picker, put it into the history, lay out the next one.
 function closeLesson() {
-  const items = plan(), les = items.map((e) => ({ m: Picker.by(e.n), lvl: e.lvl, hard: e.hard, recall: e.recall })), res = state.res;
+  const items = plan(), les = items.map((e) => ({ m: Picker.by(e.n) || Picker.M[0], lvl: e.lvl, hard: e.hard, recall: e.recall || e.gone })), res = state.res;
   const at = items.findIndex((e) => e.recall);
   const forPicker = items.map((e, i) => {
     const x = res[i];
@@ -285,14 +292,14 @@ function closeLesson() {
 
 function seeded(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const DEMO_DAYS = [33, 31, 29, 28, 24, 23, 21, 18, 17, 14, 14, 6, 6, 6, 4, 2, 1];   // days ago
-const DEMO_SIZE = { sums: 8, signs: 5, money: 4, clock: 4, better: 4, symbols: 8, digits: 4, pyramid: 3, linksum: 3, sumway: 2, proverb: 3, anagram: 3, gaps: 4, odd: 4, 'list-recall': 11, story: 4, matrix: 3, faces: 4, changed: 3, oddsign: 5, labels: 4, lifesize: 3, series: 4, letters: 4, pattern: 3, order: 2, rps: 2, domino: 2, magic: 2, mirror: 6, cubes: 4, poem: 3, whom: 3 };
+const DEMO_SIZE = { sums: 8, signs: 5, money: 4, clock: 4, better: 4, symbols: 8, digits: 4, pyramid: 3, linksum: 3, sumway: 2, proverb: 3, anagram: 3, gaps: 4, odd: 4, 'list-recall': 11, story: 4, matrix: 3, faces: 5, painting: 4, piece: 4, changed: 3, oddsign: 5, labels: 4, lifesize: 3, series: 4, letters: 4, pattern: 3, rps: 2, domino: 2, magic: 2, mirror: 6, cubes: 4, poem: 3, whom: 3 };
 function demoState() {
   const s = Object.assign(freshState(), { name: 'Мария', topics: ['Сад', 'Животные', 'Кухня', 'Погода', 'Музыка'] });
   const keep = state, chance = seeded(3);
   state = s;
   s.g.rnd = chance;
   DEMO_DAYS.forEach((ago, k) => {
-    s.plan = { items: Picker.plan(s.g).map((e) => ({ id: pickId(e, s.g.day), n: e.m.n, lvl: e.lvl, hard: e.hard, fresh: e.fresh, recall: !!e.recall })) };
+    s.plan = { items: Picker.plan(s.g).map((e) => ({ id: pickId(e), n: e.m.n, lvl: e.lvl, hard: e.hard, fresh: e.fresh, recall: !!e.recall })) };
     s.res = s.plan.items.map((e, i) => {
       if (k % 5 === 3 && i === 4) return { skip: true };
       const of = DEMO_SIZE[e.id];
@@ -305,6 +312,7 @@ function demoState() {
     s.shift = 0;
   });
   s.g.rnd = Math.random;
+  s.meet = [{ who: 'Марта', since: dayKey(new Date(now() - 864e5)), due: today(), gap: 1 }];
   layPlan();
   state = keep;
   return s;
@@ -318,7 +326,7 @@ function fromOld(old) {
   for (let i = 0; i < n; i++) { const L = Picker.plan(s.g); Picker.finish(s.g, L, L.map((e) => (e.recall ? null : 0.8)), true); }
   s.recent = old.recent || {};
   s.seen = old.seen || {};
-  if ([1, 3].includes(old.level)) { s.auto = false; s.manual = old.level; }
+  if ([1, 3].includes(old.level)) { s.auto = false; s.manual = Math.max(2, old.level); }
   state = keep;
   return s;
 }
@@ -330,6 +338,7 @@ function wake() {
   if (old && old.v === 5) state = Object.assign(freshState(), old);
   else state = CAN_JUMP ? demoState() : old ? fromOld(old) : freshState();
   state.g.rnd = Math.random;
+  catchUp(state);
   checkPlan();
   save();
 }
@@ -351,10 +360,33 @@ function paintBar() {
   document.querySelector('meta[name="theme-color"]').content = sky === 'level-today' ? (dark ? '#12305E' : '#57A0E6') : sky === 'level-me' ? (dark ? '#17386B' : '#9CC6F3') : dark ? '#0E1929' : '#F3F5F9';
 }
 
+// The end of an exercise: a stop of its own, so that the next rule does not fall out of nowhere (note 75).
+// What was done, not how well. It waits for the button.
+function exerciseDone(ex, inLesson, go) {
+  setLevel('page');
+  const card = el('div', { class: 'stop-card' }, pal(inLesson && state.step % 2 ? 'happy' : 'shine'),
+    el('div', { class: 'stop-in' }, el('h1', {}, 'Упражнение сделано'), el('p', {}, el('s', {}, ex.title), okMark())));
+  show(
+    el('header', { class: 'zone-top' },
+      el('div', { class: 'topbar' }, backLink('Выйти', () => openTab(inLesson ? 'today' : 'catalog'))),
+      inLesson ? lessonBar(state.step, true) : whereLine(ex, null)),
+    card,
+    el('div', { class: 'spacer' }),
+    el('button', { class: 'btn primary', onclick: go }, inLesson ? 'Следующее упражнение' : 'Вернуться в каталог'),
+  );
+  app.querySelector('.task').classList.add('stop');
+  Motion.rise(card.firstChild, 160);
+}
+
+// Whose work it is: one quiet line, after the answer or under the text, never before it (note 80).
+function credit(text) { return el('p', { class: 'credit' }, text); }
+
 // Lesson progress: numbered steps, passed ones get a check mark. The current one says what is counted (note 55).
-function lessonBar(step) {
-  return el('div', { class: 'steps', role: 'img', 'aria-label': 'Упражнение ' + (step + 1) + ' из ' + LESSON_SIZE },
-    plan().map((_, k) => el('span', { class: k < step ? 'done' : k === step ? 'now' : null }, k < step ? glyph('check') : k === step ? 'Упражнение ' + (k + 1) : k + 1)));
+// between: nothing is open now, only the marks.
+function lessonBar(step, between) {
+  const now = between ? -1 : step;
+  return el('div', { class: 'steps', role: 'img', 'aria-label': between ? 'Сделано упражнений: ' + step + ' из ' + LESSON_SIZE : 'Упражнение ' + (step + 1) + ' из ' + LESSON_SIZE },
+    plan().map((_, k) => el('span', { class: k < step ? 'done' : k === now ? 'now' : null }, k < step ? glyph('check') : k === now ? 'Упражнение ' + (k + 1) : k + 1)));
 }
 
 // The way back: an arrow and a word. The screen returns from the side it left to.
@@ -365,13 +397,14 @@ function backLink(text, go) {
 // Where am I: lesson bar and a caption, or a note that this is free practice.
 function whereLine(ex, step) {
   return step === null
-    ? el('p', { class: 'domain' }, ex.domain + ' · ' + LEVELS[state.level - 1][1].toLowerCase() + ' сложность')
+    ? el('p', { class: 'domain' }, ex.domain + ' · ' + levelName(state.level).toLowerCase() + ' уровень')
     : lessonBar(step);
 }
 
 function lessonIntro() {
   if (state.began === null) { state.began = today(); save(); }
-  intro(plan()[state.step].id, state.step);
+  const go = () => intro(plan()[state.step].id, state.step);
+  if (state.step || !meetAgain(go)) go();
 }
 
 // step === null means the exercise was opened from the catalog.
@@ -383,10 +416,12 @@ function intro(id, step) {
   state.level = levelOf(id, entry);
   cur = { marks: {}, n: null, counted: false, inLesson: step !== null, score: null };
   const real = EX[id].pick ? EX[id].pick() : id;
-  run(real, step, !state.seen[seenKey(real)], id);
+  run(real, step, state.samples && !wasSeen(real), id);
 }
-// A rule that changes with the level is explained once per level.
-function seenKey(id) { return typeof EX[id].rule === 'function' ? id + '@' + state.level : id; }
+// The rule comes back on another level only where the rule itself is different there (`again` in how.js), not when a number in it grows (note 69).
+const ruleGroup = (id, level) => (EX[id].again || []).filter((l) => l <= level).length;
+function seenKey(id) { return id + '@' + state.level; }
+function wasSeen(id) { return !!state.seen[id] || [1, 2, 3, 4].some((l) => state.seen[id + '@' + l] && ruleGroup(id, l) === ruleGroup(id, state.level)); }
 
 /* ---------- a dialog over the exercise: the rule, a sample, one main button ---------- */
 
@@ -413,7 +448,7 @@ function sampleBox(ex) {
   if (!ex.sample) return null;
   const parts = [].concat(ex.sample());
   const texts = parts.filter((x) => typeof x === 'string');
-  return el('div', { class: 'sample' + ' stamped' + (ex.tip === 'Совет' ? ' tip' : '') + (ex.side ? ' side' : ''), 'data-fills': ex.fills ? ex.fills.join() : null },
+  return el('div', { class: 'sample' + ' stamped' + (ex.tip === 'Совет' ? ' tip' : '') + (ex.side ? ' side' : ''), 'data-fills': ex.fills ? (typeof ex.fills === 'function' ? ex.fills() : ex.fills).join() : null },
     ex.tip === 'Совет'
       ? el('div', { class: 'stamp' }, el('b', {}, 'Совет'))
       : el('div', { class: 'stamp' }, el('b', {}, 'Образец'), el('span', {}, ex.tip || 'уже решено')),
@@ -434,35 +469,37 @@ function closeSheet() {
 // Closing it in any way (button, cross, tap outside, Escape) does the same as the main button.
 // ex gives the badge, the rule and the sample; body replaces them.
 // main may be missing: a list of choices closes by itself. cls: 'mid' puts the card in the middle.
-// close is given to body when it is a function.
-function openSheet({ title, ex, isNew, body, main, links, done, delay, cls }) {
+// close is given to body when it is a function. mood: Pip looks out from behind the card. cross: a way out in the corner of a 'mid' card.
+function openSheet({ title, ex, isNew, body, main, links, done, delay, cls, mood, cross }) {
   closeSheet();
   // The second tap of a double tap must not close a rule nobody has read yet. A key press has no detail.
-  const born = performance.now(), early = (e) => e && e.detail && performance.now() - born < 450 + (delay || 0);
-  const close = (e) => { if (early(e)) return; closeSheet(); if (done) done(); };
+  const born = performance.now(), early = (e) => e && e.detail && performance.now() - born < 300 + (delay || 0);
+  let over = false;   // a second tap on a window that is sliding away does nothing
+  const close = (e) => { if (over || early(e)) return; over = true; closeSheet(); if (done) done(); };
   const more = (links || []).filter((l) => l.fn);
   const card = el('div', { class: 'sheet-in' + (cls ? ' ' + cls : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title, tabindex: '-1' },
-    cls === 'mid' ? null : el('header', { class: 'sheet-top' },
+    cls === 'mid' ? (cross ? el('button', { class: 'close corner', 'aria-label': 'Закрыть', onclick: close }, glyph('cross')) : null) : el('header', { class: 'sheet-top' },
       ex ? badge(ex.domain) : null,
       el('h1', {}, title, isNew ? el('span', { class: 'new' }, 'Новое') : null),
       el('button', { class: 'close', 'aria-label': 'Закрыть', onclick: close }, glyph('cross'))),
     el('div', { class: 'sheet-body' }, typeof body === 'function' ? body(close) : body || [ruleBox(ex), sampleBox(ex)]),
     main ? el('div', { class: 'sheet-foot' },
       el('button', { class: 'btn primary', onclick: close }, main),
-      more.length ? el('div', { class: 'ways' }, more.map((l) => el('button', { class: 'link', onclick: () => { closeSheet(); l.fn(); } }, l.label))) : null) : null);
-  const sheet = el('div', { class: 'sheet' + (cls ? ' ' + cls : ''), onclick: (e) => { if (e.target === sheet) close(e); } }, card);
+      more.length ? el('div', { class: 'ways' }, more.map((l) => el('button', { class: 'link', onclick: () => { if (over) return; over = true; closeSheet(); l.fn(); } }, l.label))) : null) : null);
+  const sheet = el('div', { class: 'sheet' + (cls ? ' ' + cls : ''), onclick: (e) => { if (e.target === sheet) close(e); } }, el('div', { class: 'stack' + (cls ? ' ' + cls : '') }, mood ? pal(mood) : null, card));
   sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.body.append(sheet);
   app.inert = true;
   if (tabBar) tabBar.inert = true;
   card.focus({ preventScroll: true });
+  if (mood) { palOver(sheet); new ResizeObserver(() => palOver(sheet)).observe(card); new ResizeObserver(() => palOver(sheet)).observe(sheet); }
   Motion.sheetIn(sheet, delay);
 }
 
 // actions: { solve, skip } — any of them may be missing. The hint has its own button in the top bar.
 function openHelp(ex, actions) {
   openSheet({
-    title: 'Помощь', ex, main: 'Вернуться к упражнению',
+    title: 'Помощь', ex, mood: 'think', main: 'Вернуться к упражнению',
     links: [{ label: 'Показать решение', fn: actions.solve }, { label: 'Пропустить упражнение', fn: actions.skip }],
   });
 }
@@ -482,13 +519,14 @@ function run(id, step, ask, listed) {
     if (inLesson) {
       state.res[step] = got;
       state.step = step + 1;
-      if (state.step < LESSON_SIZE) { save(); return lessonIntro(); }
-      lessonDone(closeLesson());
+      if (state.step >= LESSON_SIZE) return lessonDone(closeLesson());
+      save();
+      if (skipped) lessonIntro(); else exerciseDone(ex, true, lessonIntro);
     } else {
       // Opened by a person's own will: it will come more often. The answers do not count, repeats happen here.
       if (!skipped) Picker.like(state.g, pickName(listed || id));
       save();
-      openTab('catalog');
+      if (skipped) openTab('catalog'); else exerciseDone(ex, false, () => openTab('catalog'));
     }
   };
 
@@ -523,7 +561,7 @@ function run(id, step, ask, listed) {
   // What has to be memorized stays hidden until the dialog is closed.
   app.classList.toggle('covered', ex.domain === 'Память');
   openSheet({
-    title: ex.title, ex, isNew: inLesson && lessonNo() > 7 && plan()[step].fresh && !plan()[step].recall, main: 'Начать упражнение', delay: 240,
+    title: ex.title, ex, mood: 'think', isNew: inLesson && lessonNo() > 7 && plan()[step].fresh && !plan()[step].recall, main: 'Начать упражнение', delay: 240,
     done() {
       state.seen[seenKey(id)] = true;
       save();
@@ -550,6 +588,11 @@ function counter(n, total, word) {
 // Extra arguments are the explanation: strings become short paragraphs inside the banner.
 function banner(kind, icon, text, extra) {
   Sound.verdict(kind);
+  // Pip is glad aloud once per exercise: with the first right answer. Later it is just «Верно».
+  if (kind === 'good' && /^Верно[.]/.test(text)) {
+    if (cur.cheer === undefined) cur.cheer = cur.n;
+    if (cur.cheer === cur.n) text = 'Ура, верно!' + text.slice(6);
+  }
   return el('div', { class: 'feedback ' + kind, role: 'status' },
     el('div', { class: 'fb-head' },
       el('span', { class: 'ico', 'aria-hidden': 'true' }, glyph(icon)),
@@ -585,6 +628,7 @@ function note(text) {
 /* Multiple choice. item: { prompt: string | node | (hinted) => node, options: [], right, note, tip }
    Optional: hops (labels between the numbers of a series), demo(app) — plays the hint on the screen.
    opts: { instruction, hint, word, grid } */
+// An item may have its own question (ask), pictures instead of words (look) and its own line for an opened answer (said).
 function quiz(ctx, items, opts) {
   let n = 0;
   next();
@@ -616,7 +660,7 @@ function quiz(ctx, items, opts) {
       const answered = solved || chosen === it.right || (tried.length > 0 && left.length < 2), miss = !answered && tried.length > 0;
       const canHint = opts.help && !answered && (!hinted || hops || it.demo || (it.more && !more));
       const ok = chosen === it.right;
-      let prompt = typeof it.prompt === 'function' ? it.prompt(hinted) : it.prompt;
+      let prompt = typeof it.prompt === 'function' ? it.prompt(hinted, answered) : it.prompt;
       if (it.seq) {
         // A series with an empty place at the end, drawn like every other input place.
         prompt = [
@@ -627,36 +671,59 @@ function quiz(ctx, items, opts) {
         ];
       }
       show(
-        ctx.head(opts.instruction, { hint: canHint ? hint : null }),
+        ctx.head(it.ask || opts.instruction, { hint: canHint ? hint : null }),
         counter(n, items.length, opts.word),
         typeof prompt === 'string' ? el('p', { class: 'quote' }, prompt) : prompt,
         it.clue ? el('p', { class: 'hint' }, it.clue) : null,
         opts.text && peek ? el('p', { class: 'text' }, opts.text) : null,
         opts.text && !answered ? el('button', { class: 'link peek', onclick: () => { peek = !peek; just = false; draw(); } }, peek ? 'Закрыть текст' : 'Открыть текст') : null,
         answered ? null : hinted ? clueBox((more && it.more) || it.tip || opts.tip || 'Два неверных ответа убраны.') : hintLine(n === 0 && !tried.length && opts.hint),
-        el('div', { class: 'choices' + (opts.grid ? ' two' : '') }, it.options.map((o) => el('button', {
+        el('div', { class: 'choices' + (it.row ? ' row' : it.look ? ' faces' + (it.options.length === 3 ? ' three' : '') : opts.grid ? ' two' : '') }, it.options.map((o, k) => el('button', {
+          'aria-label': it.look ? (it.lookName || 'Портрет') + ' ' + (k + 1) : null,
           class: 'btn' + (answered && o === it.right ? ' right' : '') + (tried.includes(o) ? ' wrong' : '') + (!answered && gone.includes(o) ? ' gone' : ''),
           disabled: tried.includes(o) || (answered ? o !== it.right : gone.includes(o)),
           onclick: answered ? null : () => { chosen = o; just = o !== it.right; if (just) tried.push(o); draw(); },
-        }, o))),
-        answered ? (solved ? solution : (t, w) => feedback(ok, t, w))(ok ? 'Верно.' : (solved ? 'Верно: ' : 'Не совсем. Верно: ') + String(it.right).replace(/[.!?…]+$/, '') + '.', it.note)
+        }, it.look ? [it.look(o), answered && o === it.right ? el('span', { class: 'facemark' }, glyph('check')) : tried.includes(o) ? el('span', { class: 'facemark no' }, glyph('cross')) : null] : o))),
+        answered ? (solved ? solution : (t, w) => feedback(ok, t, w))(ok ? 'Верно.' : it.said ? (solved ? '' : 'Не совсем. ') + it.said : (solved ? 'Верно: ' : 'Не совсем. Верно: ') + String(it.right).replace(/[.!?…]+$/, '') + '.', it.note)
           : miss && just ? feedback(false, 'Не совсем. Выберите ещё.') : null,
         el('div', { class: 'spacer' }),
         answered ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
           : miss ? el('button', { class: 'btn low', onclick: () => { solved = true; draw(); } }, 'Показать ответ') : null,
       );
+      // Under a tall picture the panel would cover the answers that can still be chosen. After the answer the picture matters again.
+      if (it.row && (miss || answered)) {
+        const row = app.querySelector('.choices');   // the panel gets its height a moment later
+        setTimeout(() => { if (row.isConnected) window.scrollTo({ top: miss ? document.documentElement.scrollHeight : 0, behavior: 'smooth' }); }, 300);
+      }
     }
   }
 }
 
-// Clears the whole answer at once. «Стереть» alone always means one step back.
-function wipeButton(fn, off) { return el('button', { class: 'btn wipe', disabled: off, onclick: fn }, 'Стереть всё'); }
+// Clears the whole answer at once. A slip of the finger is not a loss: the button turns into «Вернуть» (note 79).
+// One per example, it lives through redraws. isEmpty(), keep() → what to put back, clear(), restore(kept).
+function wiper({ isEmpty, keep, clear, restore }) {
+  let kept = null;
+  const node = el('button', { class: 'btn wipe' });
+  function sync() {
+    if (!isEmpty()) kept = null;
+    node.disabled = isEmpty() && !kept;
+    node.replaceChildren(kept ? glyph('undo') : el('span', { class: 'sign', 'aria-hidden': 'true' }, glyph('cross')), el('span', {}, kept ? 'Вернуть' : 'Стереть всё'));
+    return node;
+  }
+  node.addEventListener('click', () => {
+    if (kept) { const k = kept; kept = null; restore(k); } else { const k = keep(); clear(); kept = k; }
+    sync();
+  });
+  return sync;
+}
+// «Стереть» takes one sign away: a bare cross. An arrow looked like the way back (note 110). «Стереть всё» has its cross in a disc.
+function eraseLabel() { return el('span', { class: 'withicon' }, glyph('cross'), 'Стереть'); }
 
 function numpad(onDigit, onErase, digits) {
   const ds = digits || [1, 2, 3, 4, 5, 6, 7, 8, 9];
   return el('div', { class: 'numpad' + (digits ? ' short' : '') },
     ds.map((d) => el('button', { class: 'btn', onclick: () => onDigit(String(d)) }, d)),
-    onErase ? el('button', { class: 'btn erase', onclick: onErase }, 'Стереть') : null,
+    onErase ? el('button', { class: 'btn erase', onclick: onErase }, eraseLabel()) : null,
     digits ? null : el('button', { class: 'btn', onclick: () => onDigit('0') }, 0),
   );
 }
@@ -778,7 +845,7 @@ function slotFill(ctx, items, opts) {
             : ok ? feedback(true, 'Верно.', it.why) : feedback(false, MISS)]
           : [
             fixed ? clueBox('Здесь была ошибка. Теперь верно.') : hintLine((full || n === 0) && hintText),
-            el('div', { class: 'pad n' + Math.min(it.options.length, 6) }, it.options.map((o) => el('button', { class: 'btn', onclick: () => put(o) }, o))),
+            el('div', { class: 'pad n' + (it.options.length > 6 ? 8 : it.options.length) }, it.options.map((o) => el('button', { class: 'btn', onclick: () => put(o) }, o))),
           ],
         el('div', { class: 'spacer' }),
         miss ? fixRow(() => { checked = false; fills = fills.map((v, k) => (wrong(k) ? null : v)); active = fills.indexOf(null); draw(); }, reveal) : checked
@@ -805,6 +872,7 @@ function assemble(ctx, items, opts) {
     const bank = shuffle(it.words.concat(it.extra || []));
     let put = new Array(it.words.length).fill(null);   // places hold indexes of the bank
     let checked = false, ok = false, solved = false;
+    const wipe = wiper({ isEmpty: () => put.every((b) => b === null), keep: () => put.slice(), clear() { put = put.map(() => null); draw(); }, restore(k) { put = k; draw(); } });
     draw();
 
     function hint() {
@@ -844,14 +912,21 @@ function assemble(ctx, items, opts) {
               class: 'btn' + (put.includes(b) ? ' used' : ''), disabled: put.includes(b) || full,
               onclick: () => { put[at] = b; draw(); },
             }, w))),
-            wipeButton(() => { put = put.map(() => null); draw(); }, put.every((b) => b === null)),
+            wipe(),
           ],
         el('div', { class: 'spacer' }),
         miss ? fixRow(() => { checked = false; put = put.map((b, i) => (bank[b] === it.words[i] ? b : null)); draw(); }, () => { solved = true; draw(); }) : checked
           ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
           : el('button', {
             class: 'btn primary', disabled: !full,
-            onclick: () => { ok = put.every((b, i) => bank[b] === it.words[i]); checked = true; draw(); },
+            onclick: () => {
+              // Another order that is just as right becomes the right one.
+              const said = put.map((b) => bank[b]).join(' '), same = (it.alts || []).find((a) => a === said);
+              if (same) it.words = same.split(' ');
+              ok = put.every((b, i) => bank[b] === it.words[i]);
+              checked = true;
+              draw();
+            },
           }, 'Проверить'),
       );
     }
@@ -872,7 +947,7 @@ function readScreen(ctx, instruction, body, button, tip, next) {
 // A second tap right after the first one would take the mark away again: an unsteady finger does that.
 let lastTap = { t: 0, k: -1 };
 document.addEventListener('click', (e) => {
-  const b = e.detail && e.target.closest && e.target.closest('.lifes button, .orders button, .labels button');
+  const b = e.detail && e.target.closest && e.target.closest('.lifes button, .labels button');
   if (!b) return;
   const k = [...b.parentNode.children].indexOf(b), t = performance.now();
   if (k === lastTap.k && t - lastTap.t < 350) { e.stopPropagation(); e.preventDefault(); }

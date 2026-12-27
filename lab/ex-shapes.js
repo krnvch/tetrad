@@ -17,6 +17,7 @@ const CUBES = [
   { min: 5, max: 8, tall: 2, hidden: false },
   { min: 9, max: 12, tall: 3, hidden: true },
   { min: 13, max: 20, tall: 4, hidden: true },
+  { min: 21, max: 28, tall: 4, hidden: true, many: 6 },   // many: at least so many are out of sight
 ];
 
 function growPile(total, tall) {
@@ -42,7 +43,7 @@ function makePile() {
   const t = CUBES[state.level - 1];
   for (;;) {
     const h = growPile(rnd(t.min, t.max), t.tall);
-    if ((hiddenCubes(h) > 0) === t.hidden) return h;
+    if ((hiddenCubes(h) > 0) === t.hidden && hiddenCubes(h) >= (t.many || 0)) return h;
   }
 }
 
@@ -161,23 +162,40 @@ function compose(c) {
   bar(c, seam(), seam(), 34, 34, lean, A.ink);
   [0, 1, 2].forEach((i) => bar(c, 60 + 20 * i + rnd(0, 6), 236 + 8 * i, 8, 100, lean, A.ink));
 }
-function paintArt(draw) {
+// frame: only on level 1. It gives away the turn of every tile at the edge (note 95).
+function paintArt(draw, frame) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = TILE_PX;
   const c = canvas.getContext('2d');
   c.scale(TILE_PX / 300, TILE_PX / 300);
   c.fillStyle = A.paper; c.fillRect(0, 0, 300, 300);
   draw(c);
-  c.lineWidth = 16; c.strokeStyle = A.ink; c.strokeRect(0, 0, 300, 300);
+  if (frame) { c.lineWidth = 16; c.strokeStyle = A.ink; c.strokeRect(0, 0, 300, 300); }
   return canvas;
 }
-// Every tile has to have one right turn that can be seen, so a picture with an empty tile is painted anew.
+// Every tile has to have one right turn that can be seen: the tile itself is not the same when turned,
+// and in any wrong turn its edge breaks against a neighbor. Otherwise the picture is painted anew.
 function composition(n) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 300; i++) {
     const canvas = paintArt(compose);
-    if (makeTiles(canvas, n).every((t) => t.same.filter(Boolean).length === 1)) return canvas;
+    if (seamsTell(canvas, n) && makeTiles(canvas, n).every((t) => t.same.filter(Boolean).length === 1)) return canvas;
   }
-  return paintArt(compose);
+  return paintArt(compose, true);   // not seen in 816 tries; the frame is the safe way out
+}
+function seamsTell(canvas, n) {
+  const N = 16, small = document.createElement('canvas');
+  small.width = small.height = N * n;
+  const c = small.getContext('2d', { willReadFrequently: true });
+  c.drawImage(canvas, 0, 0, N * n, N * n);
+  const d = c.getImageData(0, 0, N * n, N * n).data, at = (x, y) => { const i = (y * N * n + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  // An edge of a tile, read clockwise: up, right, down, left.
+  const edge = (k, s) => { const x = k % n * N, y = Math.floor(k / n) * N; return Array.from({ length: N }, (_, i) => [at(x + i, y), at(x + N - 1, y + i), at(x + N - 1 - i, y + N - 1), at(x, y + N - 1 - i)][s]); };
+  const gap = (a, b) => { let sum = 0; a.forEach((p, i) => p.forEach((v, j) => { sum += Math.abs(v - b[N - 1 - i][j]); })); return sum / N / 3; };
+  return Array.from({ length: n * n }, (_, k) => {
+    const x = k % n, y = Math.floor(k / n), own = [0, 1, 2, 3].map((s) => edge(k, s));
+    const by = [y > 0 && edge(k - n, 2), x < n - 1 && edge(k + 1, 3), y < n - 1 && edge(k + n, 0), x > 0 && edge(k - 1, 1)];
+    return [1, 2, 3].every((t) => by.some((e, s) => e && gap(own[(s - t + 4) % 4], e) > 24));
+  }).every(Boolean);
 }
 
 // Lines that run from tile to tile. links[i] says on which sides tile i has a line: up, right, down, left.
@@ -254,7 +272,7 @@ register({
   id: 'tiles', domain: 'Фигуры', title: 'Поверните плитки', isNew: true,
   intro: 'Нажимайте на плитки, пока не получится целая картинка.',
   run(ctx) {
-    const n = byLevel(3, 4, 4), lines = state.level === 3, total = 2, art = state.level === 2;
+    const n = byLevel(3, 4, 4, 5), lines = state.level > 2, total = 2, art = state.level === 2;
     const keys = lines || art ? [] : [0, 1].map(() => fresh('tiles', PICTURES.map((p) => p.key)));
     let at = 0;
     next();
@@ -262,7 +280,7 @@ register({
     function next() {
       if (at >= total) return ctx.finish();
       const links = lines ? makeLinks(n) : null;
-      const tiles = makeTiles(lines ? paintLinks(links, n) : art ? composition(n) : paintArt(PICTURES.find((p) => p.key === keys[at]).draw), n);
+      const tiles = makeTiles(lines ? paintLinks(links, n) : art ? composition(n) : paintArt(PICTURES.find((p) => p.key === keys[at]).draw, true), n);
       let done = false, solved = false, clue = null;
       const nodes = tiles.map((t, k) => el('button', { class: 'turn', 'aria-label': 'Плитка ' + (k + 1), onclick: () => { if (done) return; spin(k, 1); clue = null; settle(); } }, t.canvas));
       const board = el('div', { class: 'puzzle n' + n }, nodes);

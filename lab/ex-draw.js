@@ -249,12 +249,6 @@ const SHAPE_SETS = [
   ['apple', 'pear', 'cloud', 'boat', 'fish', 'mushroom', 'bell'],
   ['tulip', 'star', 'cup', 'cat', 'car', 'butterfly', 'umbrella'],
 ];
-function dealt(name, sets) {
-  const out = [];
-  while (out.length < 3) { const k = fresh(name + state.level, sets[state.level - 1]); if (!out.includes(k)) out.push(k); }
-  return out;
-}
-
 function tracing(ctx, keys, word) {
   let n = 0;
   next();
@@ -266,14 +260,14 @@ function tracing(ctx, keys, word) {
     const canvas = el('canvas', { class: 'drawpad', width: DRAW_PX, height: DRAW_PX, role: 'img', 'aria-label': 'Поле для рисования' });
     let strokes = [], current = null, res = null, stop = () => {};
 
-    const eraseBtn = el('button', { class: 'btn', onclick: erase }, 'Стереть всё');
-    const doneBtn = el('button', { class: 'btn primary', onclick: check }, 'Готово');
+    const wipe = wiper({ isEmpty: () => !strokes.length, keep: () => strokes, clear() { stop(); strokes = []; current = null; paint(); sync(); }, restore(k) { strokes = k; paint(); sync(); } });
+    const doneBtn = el('button', { class: 'btn primary', onclick: check }, 'Проверить');
 
     function inkLength() {
       return strokes.reduce((sum, s) => sum + s.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - s[i][0], p[1] - s[i][1]), 0), 0);
     }
     function sync() {
-      eraseBtn.disabled = !strokes.length;
+      wipe();
       doneBtn.disabled = inkLength() < 20;
     }
     function paint() {
@@ -361,7 +355,7 @@ function tracing(ctx, keys, word) {
             : el('div', { class: 'row' },
               el('button', { class: 'btn', onclick: erase }, 'Ещё раз'),
               el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')))
-          : el('div', { class: 'row' }, eraseBtn, doneBtn),
+          : el('div', { class: 'row' }, wipe(), doneBtn),
       );
     }
 
@@ -370,18 +364,12 @@ function tracing(ctx, keys, word) {
   }
 }
 
+// One line to warm up the hand, then two drawings.
 register({
-  id: 'trace-line', domain: 'Рука', title: 'Повторите линию',
-  intro: 'Проведите пальцем по бледной линии.',
-  run(ctx) {
-    tracing(ctx, dealt('line', LINE_SETS), 'Линия');
-  },
-});
-
-register({
-  id: 'trace-shape', domain: 'Рука', title: 'Обведите рисунок',
+  id: 'trace', domain: 'Рука', title: 'Обведите рисунок',
   intro: 'Обведите рисунок пальцем по бледному контуру.',
   run(ctx) {
-    tracing(ctx, dealt('shape', SHAPE_SETS), 'Рисунок');
+    const pen = Math.min(state.level, 3);   // a hand is not made to work harder: step 4 is the same as step 3
+    tracing(ctx, [fresh('line' + pen, LINE_SETS[pen - 1]), ...freshSome('shape' + pen, SHAPE_SETS[pen - 1], 2)], 'Рисунок');
   },
 });

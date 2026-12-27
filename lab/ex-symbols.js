@@ -83,9 +83,12 @@ register({
   run(ctx) {
     const key = makeKey(), say = { instruction: 'Замените значки и посчитайте.', word: 'Пример' };
     if (state.level < 3) return numeric(ctx, symbolSums(key, 8), say);
-    const second = turnKey(key);
-    const change = () => readScreen(ctx, 'Ключ поменялся', keyTable(second), 'Понятно', 'Значки те же, а знаки у них теперь другие.',
-      () => numeric(ctx, symbolSums(second, 4), Object.assign({ from: 4, total: 8 }, say)));
-    numeric(Object.assign({}, ctx, { finish: change }), symbolSums(key, 4), Object.assign({ from: 0, total: 8 }, say));
+    // Step 3: one change of the key, after the fourth sum. Step 4: after every second one.
+    const part = byLevel(8, 8, 4, 2);
+    (function go(now, from) {
+      const last = from + part >= 8, next = turnKey(now);
+      const change = () => readScreen(ctx, 'Ключ поменялся', keyTable(next), 'Продолжить', 'Значки те же, а знаки у них теперь другие.', () => go(next, from + part));
+      numeric(last ? ctx : Object.assign({}, ctx, { finish: change }), symbolSums(now, part), Object.assign({ from, total: 8 }, say));
+    })(key, 0);
   },
 });

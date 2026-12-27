@@ -74,6 +74,35 @@ function makeSum(k) {
       why: (t * b) + ' ÷ ' + b + ' = ' + t + ', ' + (r * b) + ' ÷ ' + b + ' = ' + r + '. Вместе ' + q + '.',
     };
   }
+  if (k === 9) {   // a product and one more step
+    do { a = rnd(23, 48); b = rnd(4, 8); } while (a % 10 < 2 || a % 10 === 5);
+    const plus = rnd(0, 1), c = rnd(26, 79), t = a - (a % 10), r = a % 10, all = a * b;
+    return {
+      prompt: a + ' × ' + b + (plus ? ' + ' : ' − ') + c + ' =', answer: plus ? all + c : all - c,
+      tip: 'сначала умножение: ' + t + ' × ' + b + ' и ' + r + ' × ' + b + '.',
+      why: t + ' × ' + b + ' = ' + (t * b) + ', ' + r + ' × ' + b + ' = ' + (r * b) + '. Вместе ' + all + '. Потом ' + all + (plus ? ' + ' : ' − ') + c + ' = ' + (plus ? all + c : all - c) + '.',
+    };
+  }
+  if (k === 10) {   // three digits, over ten and over a hundred
+    do { a = rnd(412, 934); b = rnd(145, 387); } while (a % 10 >= b % 10 || a % 100 >= b % 100 || b % 100 < 12 || a - b < 100);
+    const h = b - (b % 100), r = b % 100;
+    return {
+      prompt: a + ' − ' + b + ' =', answer: a - b,
+      tip: 'сначала отнимите ' + h + ', потом ' + r + '.',
+      show: () => hopLine([a, a - h, '?'], ['−' + h, '−' + r], { left: true }),
+      why: a + ' − ' + h + ' = ' + (a - h) + ', и ещё минус ' + r + ': получается ' + (a - b) + '.',
+    };
+  }
+  if (k === 11) {   // division and one more step
+    const q = rnd(23, 48); b = rnd(4, 8);
+    if (q % 10 < 2) return makeSum(11);
+    const t = q - (q % 10), r = q % 10, c = rnd(16, 58);
+    return {
+      prompt: (q * b) + ' ÷ ' + b + ' + ' + c + ' =', answer: q + c,
+      tip: 'сначала деление: разбейте ' + (q * b) + ' на ' + (t * b) + ' и ' + (r * b) + '.',
+      why: (t * b) + ' ÷ ' + b + ' = ' + t + ', ' + (r * b) + ' ÷ ' + b + ' = ' + r + '. Вместе ' + q + '. Потом ' + q + ' + ' + c + ' = ' + (q + c) + '.',
+    };
+  }
   a = rnd(20, 60); b = rnd(11, 29);
   const c = k === 8 ? rnd(12, 29) : rnd(4, 9);
   return {
@@ -85,20 +114,31 @@ function makeSum(k) {
 }
 
 register({
-  id: 'sums', domain: 'Счёт', title: 'Примеры',
+  id: 'sums', domain: 'Счёт', title: 'Счёт в уме',
   intro: 'Решите примеры. Ответ набирайте цифрами.',
   run(ctx) {
-    numeric(ctx, byLevel([0, 1, 2, 0, 1, 2], [4, 5, 3, 4, 5, 3], [6, 7, 8, 6, 7, 8]).map(makeSum), { instruction: 'Решите пример.', word: 'Пример', big: true });
+    numeric(ctx, byLevel([0, 1, 2, 0, 1, 2], [4, 5, 3, 4, 5, 3], [6, 7, 8, 6, 7, 8], [9, 10, 11, 9, 10, 11]).map(makeSum), { instruction: 'Решите пример.', word: 'Пример', big: true });
   },
 });
 
 // Signs: put + − × between three numbers.
 const OPS = ['+', '−', '×'];
 
-// Any number of terms: products first, then left to right.
-function calc(nums, ops) {
+// Any number of terms: products and quotients first, then left to right.
+const strong = (o) => o === '×' || o === '÷';
+function termsOf(nums, ops) {
   const sums = [nums[0]], signs = [];
-  ops.forEach((o, i) => { if (o === '×') sums[sums.length - 1] *= nums[i + 1]; else { signs.push(o); sums.push(nums[i + 1]); } });
+  let whole = true;
+  ops.forEach((o, i) => {
+    const at = sums.length - 1;
+    if (o === '×') sums[at] *= nums[i + 1];
+    else if (o === '÷') { sums[at] /= nums[i + 1]; if (Math.abs(sums[at] - Math.round(sums[at])) > 1e-9) whole = false; }
+    else { signs.push(o); sums.push(nums[i + 1]); }
+  });
+  return { sums, signs, whole };
+}
+function calc(nums, ops) {
+  const { sums, signs } = termsOf(nums, ops);
   return signs.reduce((t, o, i) => (o === '+' ? t + sums[i + 1] : t - sums[i + 1]), sums[0]);
 }
 
@@ -109,18 +149,19 @@ const spell = (nums, ops) => nums.map((v, i) => (i ? ' ' + ops[i - 1] + ' ' : ''
 function explainSigns(nums, ops) {
   const out = [];
   let left = nums.slice(), rest = ops.slice();
-  if (rest.includes('×') && rest.some((o) => o !== '×')) {
+  if (rest.some(strong) && !rest.every(strong)) {
     const did = [];
-    for (let i = rest.indexOf('×'); i !== -1; i = rest.indexOf('×')) {
-      did.push(left[i] + ' × ' + left[i + 1] + ' = ' + left[i] * left[i + 1]);
-      left.splice(i, 2, left[i] * left[i + 1]);
+    for (let i = rest.findIndex(strong); i !== -1; i = rest.findIndex(strong)) {
+      const v = rest[i] === '×' ? left[i] * left[i + 1] : left[i] / left[i + 1];
+      did.push(left[i] + ' ' + rest[i] + ' ' + left[i + 1] + ' = ' + v);
+      left.splice(i, 2, v);
       rest.splice(i, 1);
     }
-    out.push('Сначала умножение: ' + did.join(', ') + '.');
+    out.push('Сначала умножение' + (ops.includes('÷') ? ' и деление' : '') + ': ' + did.join(', ') + '.');
   } else out.push('По порядку, слева направо.');
   while (rest.length) {
     const o = rest.shift(), a = left.shift(), b = left.shift();
-    const t = o === '+' ? a + b : o === '−' ? a - b : a * b;
+    const t = o === '+' ? a + b : o === '−' ? a - b : o === '÷' ? a / b : a * b;
     out.push(signed(a) + ' ' + o + ' ' + b + ' = ' + signed(t) + '.');
     left.unshift(t);
   }
@@ -129,22 +170,22 @@ function explainSigns(nums, ops) {
 
 // No step below zero: minus numbers are not for this exercise.
 function staysAbove(nums, ops) {
-  const left = [nums[0]], signs = [];
-  ops.forEach((o, i) => { if (o === '×') left[left.length - 1] *= nums[i + 1]; else { signs.push(o); left.push(nums[i + 1]); } });
+  const { sums: left, signs } = termsOf(nums, ops);
   let t = left[0];
   return signs.every((o, i) => (t += o === '+' ? left[i + 1] : -left[i + 1]) >= 0);
 }
 // Every way to put the signs, to be sure there is only one answer.
 const signWays = (n, ops) => (n ? signWays(n - 1, ops).flatMap((w) => ops.map((o) => w.concat(o))) : [[]]);
 
-// Level 2 ends with an example of three signs (note 66).
+// Step 2 ends with an example of three signs (note 66). Step 4 has the fourth sign.
 function makeSigns(_, i) {
-  const count = byLevel(3, i === 3 ? 4 : 3, 4), ops = byLevel(['+', '−'], OPS, OPS), ways = signWays(count - 1, ops);
+  const count = byLevel(3, i === 3 ? 4 : 3, 4), ops = byLevel(['+', '−'], OPS, OPS, OPS.concat('÷')), ways = signWays(count - 1, ops);
   for (;;) {
     const nums = [byLevel(rnd(20, 60), rnd(6, 30), rnd(6, 30))].concat(Array.from({ length: count - 1 }, () => byLevel(rnd(6, 19), rnd(2, 9), rnd(2, 9))));
     const right = pick(ways), target = calc(nums, right);
-    if (nums.join() === '12,4,3' || target < 1 || target > 99 || !staysAbove(nums, right)) continue;   // 12, 4, 3 is the sample
-    if (ways.filter((w) => calc(nums, w) === target).length !== 1) continue;
+    if (nums.join() === '12,4,3' || target < 1 || target > 99 || !staysAbove(nums, right) || !termsOf(nums, right).whole) continue;   // 12, 4, 3 is the sample
+    if (state.level > 3 && !right.includes('÷') && i % 2 === 0) continue;   // every other example needs a division
+    if (ways.filter((w) => Math.abs(calc(nums, w) - target) < 1e-9).length !== 1) continue;
     return {
       parts: nums.flatMap((v, i) => (i ? [null, v] : [v])).concat('=', target),
       options: ops,
@@ -170,13 +211,31 @@ const PYRAMIDS = [
   { size: 3, max: 25, steps: ['1.0', '1.1', '2.0'] },
   { size: 3, max: 25, steps: ['0.1', '1.1', '2.0'] },
   { size: 4, max: 12, steps: ['0.1', '1.1', '1.2', '2.0', '2.1', '3.0'] },
+  { size: 4, max: 14, down: 4 },
 ];
+// A cell and its two parts below. One unknown of the three is always found: a sum, or a sum without the other part.
+function pyramidStep(size, known) {
+  for (let y = 1; y < size; y++) for (let i = 0; i < size - y; i++) {
+    const top = y + '.' + i, a = (y - 1) + '.' + i, b = (y - 1) + '.' + (i + 1), free = [top, a, b].filter((k) => !known.has(k));
+    if (free.length === 1) return { k: free[0], top, a, b, down: free[0] !== top };
+  }
+  return null;
+}
+// Six empty cells, `down` of them are found by going down: from a sum to its part.
+function pyramidDown(size, down) {
+  const all = Array.from({ length: size }, (_, y) => Array.from({ length: size - y }, (_, i) => y + '.' + i)).flat();
+  for (;;) {
+    const known = new Set(sample(all, 4)), steps = [], how = {};
+    for (let s = pyramidStep(size, known); s; s = pyramidStep(size, known)) { known.add(s.k); steps.push(s.k); how[s.k] = s; }
+    if (steps.length === all.length - 4 && steps.filter((k) => how[k].down).length >= down) return { steps, how };
+  }
+}
 register({
   id: 'pyramid', domain: 'Счёт', title: 'Числовая пирамида',
   intro: 'Заполните пирамиду. Каждое число — сумма двух чисел под ним.',
   run(ctx) {
     let n = 0;
-    const { size, max, steps } = PYRAMIDS[state.level - 1];
+    const { size, max, down } = PYRAMIDS[state.level - 1];
     const total = size > 3 ? 1 : 2;
     next();
 
@@ -184,11 +243,12 @@ register({
       if (n >= total) return ctx.finish();
       const rows = [Array.from({ length: size }, () => rnd(size > 3 ? 3 : 6, max))];
       while (rows.length < size) { const low = rows[rows.length - 1]; rows.push(low.slice(1).map((v, i) => low[i] + v)); }
-      const truth = {}, typed = {};
+      const truth = {}, typed = {}, laid = down ? pyramidDown(size, down) : null, steps = laid ? laid.steps : PYRAMIDS[state.level - 1].steps;
       rows.forEach((row, y) => row.forEach((v, i) => { truth[y + '.' + i] = v; }));
       steps.forEach((k) => { typed[k] = ''; });
       // Which two cells give the value, and how.
       const from = (k) => {
+        if (laid) { const { top, a, b } = laid.how[k]; return k === top ? [a, b, truth[a] + ' + ' + truth[b]] : [top, k === a ? b : a, truth[top] + ' − ' + truth[k === a ? b : a]]; }
         const [y, i] = k.split('.').map(Number);
         if (y) { const a = (y - 1) + '.' + i, b = (y - 1) + '.' + (i + 1); return [a, b, truth[a] + ' + ' + truth[b]]; }
         return ['1.0', '0.0', truth['1.0'] + ' − ' + truth['0.0']];   // only 0.1 is ever hidden in the bottom row
@@ -233,7 +293,7 @@ register({
             rows.map((row, y) => el('div', { class: 'prow' }, row.map((_, i) => cell(y + '.' + i)))).reverse()),
           checked
             ? (ok || solved ? (solved ? solution : (t, w) => feedback(true, t, w))(solved ? 'Решение:' : 'Верно.',
-              size > 3 ? 'Считайте снизу вверх. Начало: ' + from('0.1')[2] + ' = ' + truth['0.1'] + '.' : steps.map((k) => from(k)[2] + ' = ' + truth[k] + '.').join(' ')) : feedback(false, MISS))
+              size > 3 ? (laid ? '' : 'Считайте снизу вверх. ') + 'Начало: ' + from(steps[0])[2] + ' = ' + truth[steps[0]] + '.' : steps.map((k) => from(k)[2] + ' = ' + truth[k] + '.').join(' ')) : feedback(false, MISS))
             : [
               clue,
               numpad(
@@ -266,6 +326,25 @@ const LOTS = [['горшка', 'горшков', [7, 8, 9, 12, 14]], ['саже�
 const priced = ([name, lo, hi]) => [name, rnd(lo, hi)];
 
 function makeMoney(kind) {
+  if (kind === 'back') {   // from the change to the price
+    const n = rnd(3, 5), [one, many, prices] = pick(LOTS), p = pick(prices), [g, q] = priced(pick(GOODS.filter(([name]) => name !== 'горшок' && name !== 'грунт' && name !== 'семена'))), all = n * p + q;
+    if (all > 94) return makeMoney(kind);
+    return {
+      prompt: 'Вы купили ' + n + ' ' + (n < 5 ? one : many) + ' по одной цене и ' + g + ' за $' + q + '. Дали $100, получили $' + (100 - all) + ' сдачи. Сколько стоит один ' + { 'горшка': 'горшок', 'саженца': 'саженец', 'мешка грунта': 'мешок' }[one] + '?',
+      answer: p, unit: '$', tip: 'сначала найдите, сколько потратили: 100 − ' + (100 - all) + '.',
+      show: () => strip('Вы дали $100', [{ text: '? × ' + n, size: n * p, ask: true }, { text: '$' + q, size: q }, { text: '$' + (100 - all), size: 100 - all }]),
+      why: 'Потратили 100 − ' + (100 - all) + ' = ' + all + '. Без покупки за $' + q + ': ' + all + ' − ' + q + ' = ' + n * p + '. На одного: ' + n * p + ' ÷ ' + n + ' = ' + p + '.',
+    };
+  }
+  if (kind === 'rate') {   // through the price of one
+    const [one, many, prices] = pick(LOTS), p = pick(prices), n = rnd(3, 4), m = rnd(6, 9);
+    return {
+      prompt: n + ' ' + one + ' стоят $' + n * p + '. Сколько стоят ' + m + ' таких же?',
+      answer: m * p, unit: '$', tip: 'сначала найдите цену одного: ' + n * p + ' ÷ ' + n + '.',
+      show: () => strip(n + ' ' + one + ': $' + n * p, Array.from({ length: n }, () => ({ text: '?', size: 1, ask: true }))),
+      why: 'Один стоит ' + n * p + ' ÷ ' + n + ' = ' + p + '. ' + m + ' ' + many + ': ' + m + ' × ' + p + ' = ' + m * p + '.',
+    };
+  }
   if (kind === 'times' || kind === 'mix') {
     const mix = kind === 'mix';
     let n, p, one, many, prices, g, q;
@@ -314,7 +393,7 @@ register({
   id: 'money', domain: 'Счёт', title: 'Цены и сдача',
   intro: 'Посчитайте покупки и сдачу.',
   run(ctx) {
-    numeric(ctx, byLevel(['one', 'times', 'one'], ['change', 'times', 'change'], ['three', 'mix', 'three']).map(makeMoney), { instruction: 'Посчитайте.', word: 'Задача' });
+    numeric(ctx, byLevel(['one', 'times', 'one'], ['change', 'times', 'change'], ['three', 'mix', 'three'], ['back', 'rate', 'back']).map(makeMoney), { instruction: 'Посчитайте.', word: 'Задача' });
   },
 });
 
@@ -358,6 +437,39 @@ function makeDateBack() {
     clue: 'Вчера — это «1 день назад».',
     options: options4(fmt(at), [fmt(at + 1), fmt(at - 1), fmt(at + 2), fmt(at - 2)]),
     right: fmt(at), note: day + ' ' + days(day) + ' назад был последний день прошлого месяца, ' + len + ' ' + prev + '. Отнимаем ещё ' + (n - day) + ': ' + fmt(at) + '.',
+  };
+}
+// Step 4: two steps in every question.
+function makeClockChain() {
+  const a = pick([35, 45, 50, 55, 65, 75]), b = pick([15, 20, 25, 40]), start = rnd(8, 16) * 60 + rnd(1, 11) * 5, end = start + a + b, right = hhmm(start);
+  const [say, ask] = pick([
+    ['Пирог печётся ' + a + ' минут, потом остывает ' + b + '. Гости придут в ' + hhmm(end) + '.', 'Когда ставить пирог?'],
+    ['До вокзала ехать ' + a + ' минут, потом идти до вагона ' + b + '. Поезд уходит в ' + hhmm(end) + '.', 'Когда выехать самое позднее?'],
+    ['Тесто подходит ' + a + ' минут, хлеб печётся ' + b + '. Он нужен к ' + hhmm(end) + '.', 'Когда ставить тесто?']]);
+  return {
+    prompt: say + ' ' + ask,
+    options: options4(right, [hhmm(end - a), hhmm(start + 10), hhmm(start - 10), hhmm(start + 60), hhmm(start - 60)]),
+    right, note: 'Вместе ' + a + ' + ' + b + ' = ' + (a + b) + ' минут. ' + hhmm(end) + ' минус ' + (a + b) + ' минут — это ' + right + '.',
+  };
+}
+function makeTrip() {
+  const start = rnd(7, 13) * 60 + rnd(7, 11) * 5, d = rnd(2, 5) * 60 + rnd(3, 9) * 5, end = start + d;
+  const long = (m) => Math.floor(m / 60) + ' ч ' + (m % 60) + ' мин', right = long(d), full = Math.ceil(start / 60) * 60;
+  if (end % 60 >= start % 60 || d % 60 === 0) return makeTrip();   // the minutes have to go over an hour
+  return {
+    prompt: 'Поезд вышел в ' + hhmm(start) + ' и пришёл в ' + hhmm(end) + '. Сколько он был в пути?',
+    options: options4(right, [long(d + 60), long(d - 60), long(d + 10), long(d - 10)].filter((t) => !t.includes(' 0 мин'))),
+    right, note: 'До ' + hhmm(full) + ' — ' + (full - start) + ' минут, потом до ' + hhmm(end) + ' ещё ' + long(end - full) + '. Вместе ' + right + '.',
+  };
+}
+function makeWeekdayOf() {   // the date lies in the next month
+  const mi = pick([0, 2, 3, 4, 5, 6, 7, 8, 9, 10]), [name, len] = MONTHS[mi], from = rnd(0, 6), day = rnd(len - 12, len - 3), to = rnd(3, 11), n = len - day + to;
+  if (n % 7 === 0) return makeWeekdayOf();
+  const right = WEEK[(from + n) % 7];
+  return {
+    prompt: 'Сегодня ' + day + ' ' + name + ', ' + WEEK[from] + '. В ' + name.replace(/я$/, 'е').replace(/а$/, 'е') + ' ' + len + ' ' + days(len) + '. Какой день недели будет ' + to + ' ' + MONTHS[mi + 1][0] + '?',
+    options: options4(right, WEEK.filter((d) => d !== right)),
+    right, note: 'До конца месяца ' + (len - day) + ', и ещё ' + to + ': всего ' + n + ' ' + days(n) + '. Через 7 дней день недели тот же, остаётся ' + (n % 7) + ': ' + right + '.',
   };
 }
 const days = (n) => (n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней');
@@ -413,7 +525,7 @@ register({
   id: 'clock', domain: 'Счёт', title: 'Часы и календарь',
   intro: 'Посчитайте время и дни.',
   run(ctx) {
-    quiz(ctx, state.level === 3
+    quiz(ctx, state.level > 3 ? [makeClockChain(), makeWeekdayOf(), makeTrip(), makeClockChain()] : state.level === 3
       ? [makeClockBack(), makeWeekdayBack(), makeClockBack(), makeDateBack()]
       : [makeClock(), makeWeekday(), makeClock(), makeDate()], { instruction: 'Посчитайте.', word: 'Вопрос', grid: true, help: true });
   },

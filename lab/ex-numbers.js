@@ -7,7 +7,8 @@
 
 const money = (v) => (v < 0 ? '−$' : '+$') + Math.abs(v);
 // An offer: { notes: numbers with a sign } or { times: 2 } or { half: true }. What is left in the purse after it.
-function afterOffer(purse, o) { return o.times ? purse * o.times : o.half ? purse / 2 : o.notes.reduce((s, v) => s + v, purse); }
+// Step 4: { times, notes } or { half, notes }: first the whole purse, then the notes.
+function afterOffer(purse, o) { return (o.notes || []).reduce((s, v) => s + v, o.times ? purse * o.times : o.half ? purse / 2 : purse); }
 // Notes for a sum: one, or two parts, or a larger one with something taken away.
 function notesFor(sum, kind) {
   if (kind === 'one') return [sum];
@@ -17,6 +18,15 @@ function notesFor(sum, kind) {
 }
 function makeOffers(level, i, purse) {
   const gap = () => rnd(1, 4) * pick([1, -1]);
+  if (level > 3) {
+    // Two steps on both sides. The purse goes up and down in turn and stays even.
+    for (;;) {
+      const up = purse < 16 || (purse <= 30 && i % 2 === 0), some = (lo, hi) => rnd(lo, hi) * pick([1, -1]);
+      const a = up ? { times: 2, notes: [-rnd(6, 19)] } : { half: true, notes: [rnd(6, 19)] }, b = { notes: [some(11, 29), some(4, 19)] };
+      const [x, y] = [afterOffer(purse, a), afterOffer(purse, b)], d = Math.abs(x - y);
+      if (d && d <= 6 && x % 2 === 0 && y % 2 === 0 && Math.min(x, y) > 11 && Math.max(x, y) < 70 && b.notes[0] !== -b.notes[1]) return shuffle([a, b]);
+    }
+  }
   let one, two;
   if (level < 3) {
     const [lo, hi] = level === 1 ? [6, 16] : [9, 26];
@@ -38,17 +48,18 @@ function makeOffers(level, i, purse) {
   }
   return shuffle([one, two]);
 }
-const offerText = (o) => (o.times ? '× ' + o.times : o.half ? '÷ 2' : o.notes.map(money).join(' '));
+const offerText = (o) => [o.times ? '× ' + o.times : o.half ? '÷ 2' : ''].concat((o.notes || []).map(money)).filter(Boolean).join(' ');
 function bill(text, cls) { return el('span', { class: 'bill' + (cls || '') }, text); }
 function offerArt(o) {
-  return o.times ? bill('× ' + o.times, ' whole') : o.half ? bill('÷ 2', ' whole') : o.notes.map((v) => bill(money(v), v < 0 ? ' minus' : ''));
+  return [o.times ? bill('× ' + o.times, ' whole') : o.half ? bill('÷ 2', ' whole') : null].concat((o.notes || []).map((v) => bill(money(v), v < 0 ? ' minus' : '')));
 }
 // How the sum of an offer comes out, in one line.
 function offerWhy(purse, o) {
   const end = afterOffer(purse, o);
+  if (o.notes && (o.times || o.half)) return purse + (o.times ? ' × ' + o.times : ' ÷ 2') + o.notes.map((v) => (v < 0 ? ' − ' : ' + ') + Math.abs(v)).join('') + ' = ' + end;
   if (o.times) return purse + ' × ' + o.times + ' = ' + end;
   if (o.half) return purse + ' ÷ 2 = ' + end;
-  if (state.level === 3) return purse + o.notes.map((v) => (v < 0 ? ' − ' : ' + ') + Math.abs(v)).join('') + ' = ' + end;
+  if (state.level > 2) return purse + o.notes.map((v) => (v < 0 ? ' − ' : ' + ') + Math.abs(v)).join('') + ' = ' + end;
   return o.notes.map((v, i) => (i ? (v < 0 ? ' − ' : ' + ') : '') + Math.abs(v)).join('') + (o.notes.length > 1 ? ' = ' + (end - purse) : '');
 }
 
@@ -57,14 +68,31 @@ register({
   intro: 'Выберите, с чем денег станет больше.',
   run(ctx) {
     const total = 6;
-    let n = 0, purse = state.level === 3 ? rnd(12, 18) : 0;
+    let n = 0, purse = state.level === 3 ? rnd(12, 18) : state.level > 3 ? 2 * rnd(8, 12) : 0;
     next();
     function next() {
       if (n >= total) return ctx.finish();
       const offers = makeOffers(state.level, n, purse), ends = offers.map((o) => afterOffer(purse, o)), best = ends[0] > ends[1] ? 0 : 1;
       let chosen = -1, solved = false, clue = null;
       draw();
-      function choose(i) { chosen = i; draw(); }
+      function choose(i) { chosen = i; draw(); pour(i); }
+      // The notes of this side go into the purse, and only then the sum changes: it is seen where the new number comes from.
+      function pour(i) {
+        const sum = app.querySelector('.purse b'), side = app.querySelectorAll('.offer')[i], to = app.querySelector('.purse i').getBoundingClientRect(), was = purse, now = ends[i];
+        if (calmMotion.matches || !side.animate) return;
+        sum.textContent = '$' + was;
+        const notes = [...side.querySelectorAll('.bill')];
+        notes.forEach((b, k) => {
+          const r = b.getBoundingClientRect(), copy = b.cloneNode(true), away = b.classList.contains('minus');
+          Object.assign(copy.style, { position: 'fixed', zIndex: 70, left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, pointerEvents: 'none' });
+          document.body.append(copy);
+          const there = 'translate(' + (to.left + to.width / 2 - r.left - r.width / 2) + 'px, ' + (to.top + to.height / 2 - r.top - r.height / 2) + 'px) scale(0.3)';
+          const go = [{ transform: 'none', opacity: 1 }, { transform: there, opacity: 1, offset: 0.9 }, { transform: there, opacity: 0 }];
+          copy.animate(away ? go.reverse().map(({ transform, opacity }) => ({ transform, opacity })) : go, { duration: 620, delay: 250 + k * 160, easing: 'cubic-bezier(0.5, 0, 0.3, 1)', fill: 'both' });
+          setTimeout(() => copy.remove(), 900 + k * 160);
+        });
+        setTimeout(() => { if (!sum.isConnected) return; sum.textContent = '$' + now; Motion.swell(sum, 0); }, 820 + (notes.length - 1) * 160);
+      }
       function hint() {
         // One side is counted, the other one is left to the person.
         const i = offers.findIndex((o) => o.times || o.half || o.notes.length > 1);
@@ -73,12 +101,12 @@ register({
       }
       function draw() {
         const done = solved || chosen !== -1, ok = chosen === best, now = done ? ends[solved ? best : chosen] : purse, worse = 1 - best;
-        const worth = (i) => (state.level === 3 ? 'Станет $' + ends[i] : '= $' + (ends[i] - purse));
-        const said = '$' + (state.level === 3 ? ends[best] : ends[best] - purse) + ' больше, чем $' + (state.level === 3 ? ends[worse] : ends[worse] - purse) + '.';
+        const worth = (i) => (state.level > 2 ? 'Станет $' + ends[i] : '= $' + (ends[i] - purse));
+        const said = '$' + (state.level > 2 ? ends[best] : ends[best] - purse) + ' больше, чем $' + (state.level > 2 ? ends[worse] : ends[worse] - purse) + '.';
         show(
-          ctx.head(state.level === 3 && n % 2 ? 'С чем денег останется больше?' : 'С чем денег станет больше?', done ? null : { hint: clue ? null : hint, solve: () => { solved = true; draw(); } }),
+          ctx.head(state.level === 3 && n % 2 ? 'С чем денег останется больше?' : 'С чем денег станет больше?', done ? null : { hint: clue ? null : hint, solve: () => { solved = true; draw(); pour(best); } }),
           counter(n, total, 'Выбор'),
-          el('div', { class: 'purse', 'aria-live': 'polite' }, el('span', {}, 'В кошельке'), el('b', {}, '$' + now)),
+          el('div', { class: 'purse', 'aria-live': 'polite' }, el('i', { 'aria-hidden': 'true' }, '👛'), el('span', {}, 'В кошельке'), el('b', {}, '$' + now)),
           el('div', { class: 'offers' }, offers.map((o, i) => el('button', {
             class: 'btn offer' + (done && i === best ? ' right' : '') + (done && i === chosen && !ok ? ' wrong' : ''),
             disabled: done, 'aria-label': offerText(o) + (done ? '. ' + worth(i) : ''), onclick: () => choose(i),
@@ -135,7 +163,7 @@ register({
   id: 'linksum', domain: 'Счёт', title: 'Соедините числа', isNew: true,
   intro: 'Соедините несколько соседних чисел так, чтобы вышла нужная сумма.',
   run(ctx) {
-    const len = byLevel(3, 4, 5), target = len * 4, total = 5, many = len + (len < 5 ? ' числа' : ' чисел');
+    const len = byLevel(3, 4, 5, 6), target = byLevel(12, 16, 20, 30), total = 5, many = len + (len < 5 ? ' числа' : ' чисел');
     let n = 0, field = fillLinks(Array(LINK * LINK).fill(0), target, len), born = [];
     next();
     function next() {
@@ -272,7 +300,21 @@ register({
 // The only square of 1–9 in all its eight turns and reflections.
 const LO_SHU = [2, 7, 6, 9, 5, 1, 4, 3, 8];
 const MAGIC_LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
-const lineName = (i) => (i < 3 ? 'В этой строке' : i < 6 ? 'В этом столбце' : 'По диагонали');
+// Step 4: four by four. Two well-known squares of 1–16, turned, flipped and with their lines moved in pairs.
+const FOURS = [[16, 3, 2, 13, 5, 10, 11, 8, 9, 6, 7, 12, 4, 15, 14, 1], [1, 15, 14, 4, 12, 6, 7, 9, 8, 10, 11, 5, 13, 3, 2, 16]];
+const FOUR_LINES = [0, 1, 2, 3].map((y) => [0, 1, 2, 3].map((x) => y * 4 + x)).concat([0, 1, 2, 3].map((x) => [0, 1, 2, 3].map((y) => y * 4 + x)), [[0, 5, 10, 15], [3, 6, 9, 12]]);
+const linesOf = (g) => (g.length === 16 ? FOUR_LINES : MAGIC_LINES);
+const lineName = (i, n) => (i < n ? 'В этой строке' : i < 2 * n ? 'В этом столбце' : 'По диагонали');
+function makeFour(empty) {
+  const p = pick([[0, 1, 2, 3], [3, 2, 1, 0], [0, 2, 1, 3], [1, 0, 3, 2], [3, 1, 2, 0]]), base = pick(FOURS), turned = rnd(0, 1), flip = rnd(0, 1);
+  const full = Array.from({ length: 16 }, (_, k) => { const y = p[Math.floor(k / 4)], x = p[k % 4], v = base[turned ? x * 4 + y : y * 4 + x]; return flip ? 17 - v : v; });
+  for (;;) {
+    const gone = sample([...full.keys()], empty), given = full.map((v, k) => (gone.includes(k) ? null : v)), trial = given.slice();
+    for (let s = magicStep(trial, 34); s; s = magicStep(trial, 34)) trial[s.k] = s.v;
+    // At least two numbers cannot be found at once: they wait for the others.
+    if (!trial.includes(null) && gone.filter((k) => !FOUR_LINES.some((l) => l.includes(k) && l.every((j) => j === k || given[j] !== null))).length > 1) return { full, given, need: 34 };
+  }
+}
 function magicTurns() {
   const turn3 = (s) => s.map((_, k) => s[(2 - k % 3) * 3 + Math.floor(k / 3)]), flip3 = (s) => s.map((_, k) => s[Math.floor(k / 3) * 3 + 2 - k % 3]);
   const out = [];
@@ -281,9 +323,9 @@ function magicTurns() {
 }
 // A line with one empty cell gives its number. null when there is no such line.
 function magicStep(g, need) {
-  for (const l of MAGIC_LINES) {
+  for (const l of linesOf(g)) {
     const free = l.filter((k) => g[k] === null);
-    if (free.length === 1) { const two = l.filter((k) => g[k] !== null); return { k: free[0], v: need - g[two[0]] - g[two[1]], from: two }; }
+    if (free.length === 1) { const rest = l.filter((k) => g[k] !== null); return { k: free[0], v: need - rest.reduce((s, k) => s + g[k], 0), from: rest }; }
   }
   return null;
 }
@@ -301,17 +343,17 @@ register({
   id: 'magic', domain: 'Логика', title: 'Магический квадрат', isNew: true,
   intro: 'Расставьте числа так, чтобы суммы во всех линиях были равны.',
   run(ctx) {
-    const total = 2, empty = byLevel(3, 4, 6);
+    const four = state.level > 3, total = four ? 1 : 2, empty = byLevel(3, 4, 6, 8);
     let n = 0;
     next();
     function next() {
       if (n >= total) return ctx.finish();
-      const { full, given, need } = makeMagic(empty, n ? rnd(1, 5) : 0), tray = full.filter((v, k) => given[k] === null).sort((a, b) => a - b);
+      const { full, given, need } = four ? makeFour(empty) : makeMagic(empty, n ? rnd(1, 5) : 0), tray = full.filter((v, k) => given[k] === null).sort((a, b) => a - b);
       let g = given.slice(), active = given.indexOf(null), ok = false, solved = false, clue = null, told = '';
       draw();
 
       // Lines that are full and wrong.
-      function broken() { return MAGIC_LINES.map((l, i) => [l, i]).filter(([l]) => l.every((k) => g[k] !== null) && l.reduce((s, k) => s + g[k], 0) !== need); }
+      function broken() { return linesOf(g).map((l, i) => [l, i]).filter(([l]) => l.every((k) => g[k] !== null) && l.reduce((s, k) => s + g[k], 0) !== need); }
       function put(v, k) {
         g = g.map((x, i) => (given[i] === null && x === v ? null : x));
         g[k] = v;
@@ -335,7 +377,7 @@ register({
           return Motion.swell(app.querySelectorAll('.magic .cell')[s.k], 60);
         }
         active = s.k;
-        clue = clueBox('Посчитайте: ' + need + ' − ' + g[s.from[0]] + ' − ' + g[s.from[1]] + '.');
+        clue = clueBox('Посчитайте: ' + need + s.from.map((k) => ' − ' + g[k]).join('') + '.');
         draw();
         const all = app.querySelectorAll('.magic .cell');
         s.from.forEach((k) => Motion.tint(all[k], 0));
@@ -374,7 +416,7 @@ register({
       }
 
       function draw() {
-        const bad = ok ? [] : broken(), first = bad[0], text = first ? lineName(first[1]) + ' вышло ' + first[0].reduce((s, k) => s + g[k], 0) + ', а нужно ' + need + '.' : '';
+        const bad = ok ? [] : broken(), first = bad[0], text = first ? lineName(first[1], four ? 4 : 3) + ' вышло ' + first[0].reduce((s, k) => s + g[k], 0) + ', а нужно ' + need + '.' : '';
         if (text && text !== told) Sound.verdict('bad');
         told = text;
         const tiles = tray.map((v) => {
@@ -386,7 +428,7 @@ register({
         show(
           ctx.head('Сумма каждой линии — ' + need + '.', ok ? null : { hint, solve: () => { g = full.slice(); active = -1; clue = null; solved = ok = true; draw(); } }),
           counter(n, total, 'Квадрат'),
-          el('div', { class: 'magic' }, g.map((v, k) => {
+          el('div', { class: 'magic' + (four ? ' four' : '') }, g.map((v, k) => {
             const nope = first && first[0].includes(k) ? ' nope' : '';
             return given[k] !== null
               ? el('div', { class: 'cell given' + nope }, v)
@@ -399,7 +441,7 @@ register({
             : clue || (text ? el('p', { class: 'note miss', role: 'status' }, text) : hintLine(g.every((v, k) => v === given[k]) ? 'Линия — это строка, столбец или диагональ.' : 'Чтобы убрать число, нажмите на него.')),
           el('div', { class: 'spacer' }),
           ok ? el('button', { class: 'btn primary', onclick: () => { n++; next(); } }, 'Дальше')
-            : el('div', { class: 'trays' + (tray.length > 4 ? ' six' : '') }, tiles),
+            : el('div', { class: 'trays' + (tray.length > 4 && !four ? ' six' : '') }, tiles),
         );
       }
     }
@@ -430,20 +472,28 @@ function crossStep(lines, v) {
 }
 // Two rows and two columns, or all six. ops: the signs that may be used.
 function makeCross(level) {
-  const ops = level === 3 ? ['+', '−', '×', '÷'] : ['+', '−'], most = level === 3 ? 81 : 50, empty = byLevel(3, 5, 5);
+  // Step 4: the same grid with numbers up to 300, so every sum has steps of its own.
+  const big = level > 3, ops = level > 2 ? ['+', '−', '×', '÷'] : ['+', '−'], most = byLevel(50, 50, 81, 300), empty = byLevel(3, 5, 5);
   const heavy = (op) => op === '×' || op === '÷';
   for (;;) {
     const op = Array.from({ length: 6 }, () => pick(ops));
-    if (level === 3 && !(op.includes('×') && op.includes('÷'))) continue;
-    const v = Array(9).fill(0), some = () => rnd(2, level === 3 ? pick([9, 9, 30]) : 25);
+    if (level > 2 && !(op.includes('×') && op.includes('÷'))) continue;
+    const v = Array(9).fill(0), some = () => rnd(2, big ? pick([9, 9, 60]) : level === 3 ? pick([9, 9, 30]) : 25);
     [0, 1, 3, 4].forEach((k) => { v[k] = some(); });
-    v[2] = DO[op[0]](v[0], v[1]); v[5] = DO[op[1]](v[3], v[4]);
-    v[6] = DO[op[3]](v[0], v[3]); v[7] = DO[op[4]](v[1], v[4]);
-    v[8] = DO[op[2]](v[6], v[7]);
+    const count = () => {
+      v[2] = DO[op[0]](v[0], v[1]); v[5] = DO[op[1]](v[3], v[4]);
+      v[6] = DO[op[3]](v[0], v[3]); v[7] = DO[op[4]](v[1], v[4]);
+      v[8] = DO[op[2]](v[6], v[7]);
+      return DO[op[5]](v[2], v[5]) === v[8];
+    };
+    // Large numbers rarely agree by chance: try every fourth number instead of one.
+    if (big) { const from = rnd(0, 58); let k = 0; do { v[4] = 2 + (from + k) % 59; } while (!count() && ++k < 59); if (k === 59) continue; }
+    else count();
     if (v.some((x) => x < 2 || x > most) || DO[op[5]](v[2], v[5]) !== v[8] || uniq(v).length < 6) continue;
     let lines = [0, 1, 2].map((i) => ({ cells: [i * 3, i * 3 + 1, i * 3 + 2], op: op[i], row: true, at: i })).concat([0, 1, 2].map((i) => ({ cells: [i, i + 3, i + 6], op: op[i + 3], row: false, at: i })));
-    // Only the times table here: a large number by a large one belongs to «Примеры».
-    if (lines.some((l) => heavy(l.op) && l.cells.filter((k) => v[k] > 9).length > 1)) continue;
+    if (big && (v.filter((x) => x > 40).length < 4 || lines.some((l) => heavy(l.op) && l.cells.every((k) => v[k] > 9)))) continue;
+    // Only the times table up to step 3: a large number by a large one belongs to «Счёт в уме».
+    if (!big && lines.some((l) => heavy(l.op) && l.cells.filter((k) => v[k] > 9).length > 1)) continue;
     if (level === 1) { const r = rnd(0, 2), c = rnd(0, 2); lines = lines.filter((l) => l.at !== (l.row ? r : c)); }
     const cells = uniq(lines.flatMap((l) => l.cells));
     for (let t = 0; t < 40; t++) {
@@ -527,7 +577,7 @@ register({
             ? (solved ? solution('Решение показано.') : feedback(ok, ok ? 'Верно. Все примеры сошлись.' : MISS))
             : [
               clue || hintLine(n === 0 && !gone.some((k) => typed[k]) && 'Считайте слева направо и сверху вниз.'),
-              numpad((d) => { if (typed[active].length < 2 && (typed[active] || d !== '0')) typed[active] += d; clue = null; draw(); },
+              numpad((d) => { if (typed[active].length < (state.level > 3 ? 3 : 2) && (typed[active] || d !== '0')) typed[active] += d; clue = null; draw(); },
                 () => { typed[active] = typed[active].slice(0, -1); draw(); }),
             ],
           el('div', { class: 'spacer' }),
