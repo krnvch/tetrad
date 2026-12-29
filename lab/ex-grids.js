@@ -4,7 +4,7 @@
 
 const SUN = 0, MOON = 1;
 // Both signs are yellow, so the moon brings its own night: the difference is seen by the shape and by the background.
-const skyMark = (v) => el('span', { class: 'skymark' + (v === MOON ? ' night' : ''), 'aria-hidden': 'true' }, v === MOON ? '🌙' : '☀️');
+const skyMark = (v) => el('span', { class: 'skymark' + (v === MOON ? ' night' : ''), 'aria-hidden': 'true' }, pictureOf(v === MOON ? '🌙' : '☀️'));
 const SKY_ONE = ['солнце', 'луна'], SKY_MANY = { 2: ['два солнца', 'две луны'], 3: ['три солнца', 'три луны'] };
 
 // The next cell that follows from the rules alone, with the reason. null when nothing follows.

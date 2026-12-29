@@ -104,13 +104,13 @@ function makeHands(n, step) {
 
 function handRules() {
   return el('div', { class: 'handrules', role: 'img', 'aria-label': 'Ножницы побеждают бумагу, бумага побеждает камень, камень побеждает ножницы' },
-    [[1, 2], [2, 0], [0, 1]].map(([a, b]) => el('span', {}, el('i', {}, HANDS[a].pic, glyph('arrow'), HANDS[b].pic), el('b', {}, (a === 1 ? 'бьют ' : 'бьёт ') + HANDS[b].acc))));
+    [[1, 2], [2, 0], [0, 1]].map(([a, b]) => el('span', {}, el('i', {}, pictureOf(HANDS[a].pic), glyph('arrow'), pictureOf(HANDS[b].pic)), el('b', {}, (a === 1 ? 'бьют ' : 'бьёт ') + HANDS[b].acc))));
 }
 
 // The sample: a small field and the way over it, a cell with every line.
 function handSample(lose) {
   const field = lose ? [2, 1, 1, 0, 0, 2, 2, 0, 1] : [1, 2, 2, 0, 0, 1, 1, 1, 2], turn = { 0: ' toright', 1: ' todown', 4: ' toright', 5: ' todown' }, way = [0, 1, 4, 5, 8];
-  return el('div', { class: 'walk hands mini', style: '--n: 3' }, field.map((h, k) => { const at = way.indexOf(k); return el('div', { class: 'cell' + (at === -1 ? '' : ' on' + (turn[k] || '')), 'data-step': at > 0 ? Math.min(at - 1, 1) : null }, HANDS[h].pic); }));
+  return el('div', { class: 'walk hands mini', style: '--n: 3' }, field.map((h, k) => { const at = way.indexOf(k); return el('div', { class: 'cell' + (at === -1 ? '' : ' on' + (turn[k] || '')), 'data-step': at > 0 ? Math.min(at - 1, 1) : null }, pictureOf(HANDS[h].pic)); }));
 }
 
 register({
@@ -127,7 +127,7 @@ register({
         n, way, at, total, word: 'Поле', cls: 'hands',
         instruction: turns ? (path) => (path.length % 2 ? 'Сейчас победите.' : 'Сейчас проиграйте.') : lose ? 'Идите туда, где вы проиграете.' : 'Идите туда, где вы победите.',
         above: handRules,
-        cell: (k) => HANDS[field[k]].pic, label: (k) => HANDS[field[k]].name,
+        cell: (k) => pictureOf(HANDS[field[k]].pic), label: (k) => HANDS[field[k]].name,
         stop(path, k) {
           const a = HANDS[field[path[path.length - 1]]], b = HANDS[field[k]];
           if (field[k] === (field[path[path.length - 1]] + step(path.length - 1)) % 3) return null;

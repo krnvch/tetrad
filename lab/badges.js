@@ -1,7 +1,7 @@
 'use strict';
 
 /* Stickers: one drawing language for section badges, objects and the mascot. All in code, no image files.
-   Anatomy, from the back: thin gray outline, white die-cut border, colored patch with a stitch,
+   Anatomy, from the back: thin gray outline (darker, with a paper shadow, under objects), white die-cut border, colored patch with a stitch,
    simple shapes with soft volume.
    Rule: only the mascot has a face. Objects stay objects. */
 
@@ -36,6 +36,7 @@ const PATCHES = {
 // Ink of the «Образец» stamp: edges a little uneven, a few pale specks.
 const WORN_INK = '<filter id="worn-ink" x="-5%" y="-10%" width="110%" height="120%"><feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="7" result="n"/>'
   + '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 -5 0 0 4.1" result="holes"/><feComposite in="d" in2="holes" operator="in"/></filter>';
+const PAPER = '<filter id="vol-paper" filterUnits="userSpaceOnUse" x="-30" y="-30" width="260" height="270" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" flood-color="#0B1A30" flood-opacity="0.2"/></filter>';
 const VOLUME = (() => {
   const inner = (id, dy, blur, color, alpha) =>
     '<feGaussianBlur in="SourceAlpha" stdDeviation="' + blur + '" result="b' + id + '"/><feOffset in="b' + id + '" dy="' + dy + '" result="o' + id + '"/>'
@@ -47,14 +48,15 @@ const VOLUME = (() => {
   const defs = document.createElement('div');
   defs.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
   defs.setAttribute('aria-hidden', 'true');
-  defs.innerHTML = '<svg width="0" height="0">' + make('vol-body', 1.5) + make('vol-patch', 0.7) + make('vol-item', 0.9, true) + make('vol-sym', 0.45, true) + WORN_INK + '</svg>';
+  defs.innerHTML = '<svg width="0" height="0">' + make('vol-body', 1.5) + make('vol-patch', 0.7) + make('vol-item', 0.9, true) + make('vol-sym', 0.45, true) + PAPER + WORN_INK + '</svg>';
   document.body.prepend(defs);
   return (id, art) => '<g filter="url(#vol-' + id + ')">' + art + '</g>';
 })();
 
 // Any markup drawn three times: gray outline, white border, then itself.
-const dieCut = (outline, art) =>
-  '<g fill="#D5DAE6" stroke="#D5DAE6" stroke-width="25" stroke-linejoin="round" stroke-linecap="round">' + outline + '</g>'
+// Objects are cut from paper: a slightly darker edge and a small shadow under the sheet.
+const dieCut = (outline, art, paper) =>
+  '<g ' + (paper ? 'fill="#B7C1D4" stroke="#B7C1D4" stroke-width="26" filter="url(#vol-paper)"' : 'fill="#D5DAE6" stroke="#D5DAE6" stroke-width="25"') + ' stroke-linejoin="round" stroke-linecap="round">' + outline + '</g>'
   + '<g fill="#fff" stroke="#fff" stroke-width="22" stroke-linejoin="round" stroke-linecap="round">' + outline + '</g>' + art;
 
 let gradN = 0;
@@ -122,7 +124,7 @@ const path = (d, fill) => '<path d="' + d + '"' + (fill ? ' fill="' + fill + '"'
 const stroke = (d, color, w) => '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"/>';
 
 const P = {
-  cucumber: 'M42 146C24 128 28 104 50 88L112 44C134 28 160 32 172 52C184 72 176 94 156 108L92 152C74 164 56 160 42 146Z',
+  cucumber: 'M34 124C52 98 74 82 100 64C120 50 136 38 154 25C168 15 184 18 189 32C194 46 188 60 176 70C156 88 136 104 116 120C104 130 96 142 88 158Z',
   tomato: 'M100 56C150 42 180 74 178 114C176 154 144 174 100 174C56 174 24 154 22 114C20 74 50 42 100 56Z',
   berry: 'M100 54C146 38 180 66 170 108C162 144 124 176 100 182C76 176 38 144 30 108C20 66 54 38 100 54Z',
   carrot: 'M100 186C86 186 56 116 56 90C56 60 144 60 144 90C144 116 114 186 100 186Z',
@@ -132,21 +134,25 @@ const P = {
 const crown = '<g>' + [-64, -22, 22, 64].map((a) => '<ellipse cx="100" cy="38" rx="12" ry="25" transform="rotate(' + a + ' 100 62)"/>').join('') + '</g>';
 const stem = stroke('M100 112V180', LEAF_D, 11) + path('M98 182C64 182 46 162 42 134C74 134 98 152 98 182Z', LEAF) + path('M102 182C136 182 154 162 158 134C126 134 102 152 102 182Z', LEAF);
 const stemShape = path('M95 112H105V180H95Z') + path('M98 182C64 182 46 162 42 134C74 134 98 152 98 182Z') + path('M102 182C136 182 154 162 158 134C126 134 102 152 102 182Z');
+// The cut end of the cucumber: skin, then flesh.
+const SLICE = (skin, flesh) => '<circle cx="56" cy="144" r="40"' + skin + '/><circle cx="56" cy="144" r="32"' + flesh + '/>';
 const OBJECTS = {
-  'огурец': { bg: 'circle', top: '#FFEB8F', color: '#FFD23F', edge: '#E0A512', back: 'Хрустит.', out: path(P.cucumber),
-    art: [path(P.cucumber, LEAF)], over: stroke('M66 122L84 110M104 96L122 84M142 70L150 64', '#A9EFA0', 8) },
-  'помидор': { bg: 'hex', top: '#D2F7B4', color: '#A2E57F', edge: '#62BE53', back: 'С грядки.', out: path(P.tomato) + crown,
+  'огурец': { emoji: '🥒', bg: 'circle', top: '#FFEB8F', color: '#FFD23F', edge: '#E0A512', back: 'Хрустит.', out: path(P.cucumber) + SLICE('', ''),
+    art: [path(P.cucumber, '#27A34F'), SLICE(' fill="#1E8A40"', ' fill="#D6F5B0"')],
+    over: '<g fill="#8FE08A">' + [[92, 88], [116, 72], [140, 55], [164, 38], [108, 104], [132, 86], [156, 67], [178, 50]].map(([x, y]) => '<circle cx="' + x + '" cy="' + y + '" r="5"/>').join('') + '</g>'
+      + '<g fill="#8CCB62">' + [0, 60, 120, 180, 240, 300].map((a) => '<ellipse cx="56" cy="129" rx="4" ry="7" transform="rotate(' + a + ' 56 144)"/>').join('') + '</g>' },
+  'помидор': { emoji: '🍅', bg: 'hex', top: '#D2F7B4', color: '#A2E57F', edge: '#62BE53', back: 'С грядки.', out: path(P.tomato) + crown,
     art: [path(P.tomato, '#FF4E3D'), '<g fill="' + LEAF + '">' + crown + '</g>'] },
-  'морковь': { bg: 'clover', top: '#BFE4FF', color: '#86C6FF', edge: '#4796E6', back: 'Сладкая.', turn: 22, out: path(P.carrot) + crown,
+  'морковь': { emoji: '🥕', bg: 'clover', top: '#BFE4FF', color: '#86C6FF', edge: '#4796E6', back: 'Сладкая.', turn: 22, out: path(P.carrot) + crown,
     art: ['<g fill="' + LEAF + '">' + crown + '</g>', path(P.carrot, '#FF8A24')], over: stroke('M66 106H86M116 126H132', '#E5680A', 7) },
-  'клубника': { bg: 'scallop', top: '#FFE3EC', color: '#FFB9CE', edge: '#EE86A8', back: 'Июньская.', out: path(P.berry) + crown,
+  'клубника': { emoji: '🍓', bg: 'scallop', top: '#FFE3EC', color: '#FFB9CE', edge: '#EE86A8', back: 'Июньская.', out: path(P.berry) + crown,
     art: [path(P.berry, '#F8365A'), '<g fill="' + LEAF + '">' + crown + '</g>'],
     over: '<g fill="#FFD98A">' + [[66, 102], [100, 98], [134, 102], [84, 132], [116, 132]].map(([x, y]) => '<ellipse cx="' + x + '" cy="' + y + '" rx="4.5" ry="7"/>').join('') + '</g>' },
-  'подсолнух': { bg: 'circle', top: '#A9D6FF', color: '#62AEFF', edge: '#2F7FDB', back: 'Смотрит на солнце.', out: petals(10, 56, 22, 30),
+  'подсолнух': { emoji: '🌻', bg: 'circle', top: '#A9D6FF', color: '#62AEFF', edge: '#2F7FDB', back: 'Смотрит на солнце.', out: petals(10, 56, 22, 30),
     art: ['<g fill="#FFC21A">' + petals(10, 56, 22, 30) + '</g>', '<circle cx="100" cy="100" r="37" fill="#8A4B22"/>'] },
-  'тюльпан': { bg: 'square', top: '#FFF0B8', color: '#FFDD7A', edge: '#E3AE35', back: 'Первый в мае.', out: path(P.tulip) + stemShape,
+  'тюльпан': { emoji: '🌷', bg: 'square', top: '#FFF0B8', color: '#FFDD7A', edge: '#E3AE35', back: 'Первый в мае.', out: path(P.tulip) + stemShape,
     art: [stem, path(P.tulip, '#F5487F')] },
-  'роза': { bg: 'hex', top: '#E4DAFF', color: '#C6B2FF', edge: '#9478EA', back: 'С шипами.', out: '<circle cx="100" cy="74" r="50"/>' + stemShape,
+  'роза': { emoji: '🌹', bg: 'hex', top: '#E4DAFF', color: '#C6B2FF', edge: '#9478EA', back: 'С шипами.', out: '<circle cx="100" cy="74" r="50"/>' + stemShape,
     art: [stem, '<circle cx="100" cy="74" r="50" fill="#EE2C52"/>'], over: stroke('M80 78A21 21 0 1 1 100 96M91 74A10 10 0 1 1 101 84', '#B3102F', 7.5) },
 };
 
@@ -155,7 +161,7 @@ const itemArt = (o) => turned(o, o.art.map((a) => VOLUME('item', a)).join('') + 
 // On a patch, with the object spilling over its edge; or bare, for small sizes.
 function objectArt(name, onPatch) {
   const o = OBJECTS[name], at = (m, y, k) => '<g transform="translate(100 ' + y + ') scale(' + k + ') translate(-100 -100)">' + m + '</g>';
-  if (!onPatch) return at(dieCut(turned(o, o.out), itemArt(o)), 100, 0.9);
-  return dieCut('<path d="' + PATCHES[o.bg](1) + '"/>' + at(turned(o, o.out), 97, 0.8), patch(o.bg, o.color, o.edge, o.top) + at(itemArt(o), 97, 0.8));
+  if (!onPatch) return at(dieCut(turned(o, o.out), itemArt(o), true), 100, 0.9);
+  return dieCut('<path d="' + PATCHES[o.bg](1) + '"/>' + at(turned(o, o.out), 97, 0.8), patch(o.bg, o.color, o.edge, o.top) + at(itemArt(o), 97, 0.8), true);
 }
 function objectSticker(name) { return OBJECTS[name] ? svgNode('sticker', objectArt(name)) : null; }

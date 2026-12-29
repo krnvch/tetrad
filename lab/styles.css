@@ -29,7 +29,8 @@
   /* tones of the same colors for states */
   --blue-lit: #D5E3FF; --blue-soft: #A9C6FF; --pip: #C6CEDA; --pip-done: #8FB4FF; --round: #DDE3EC; --under: #CDD5E1; --thin: #A3AEBF;
   --good-lit: #D3F2E3; --bad-lit: #FFDDE3; --info-lit: #D9E6FF;
-  --go: linear-gradient(180deg, #2F80FF 0%, #0A62FF 48%, #004FE0 100%);   /* the main button */
+  --plush: #1064CE; --plush-off: #CCD5E4; --plush-off-ink: #3C4B63;   /* the main button: the average color of its fabric, look/*.webp */
+  --lip: #7F93B5; --key-rim: #C3CFE2; --key: linear-gradient(180deg, #FFFFFF, #FAFCFF); --key-fall: rgba(16, 50, 110, 0.3); --up: 6px;   /* raised keys */
   --chip: #EDF2FA; --bubble: #FFE8C0; --glass: rgba(255, 255, 255, 0.78); --rim: rgba(255, 255, 255, 0.85);
   --sky-top: #57A0E6; --me-top: #9CC6F3;
   --skies: var(--sky, linear-gradient(180deg, #57A0E6 0%, #8DB9EE 45%, #CCD8F0 76%, #FBF1F1 100%));
@@ -51,6 +52,7 @@
   --t5: 2.6rem;
   --sans: "Google Sans", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
   --serif: "Source Serif 4", "New York", Georgia, serif;
+  --loud: Unbounded, var(--sans);
 }
 
 html { font-size: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -95,6 +97,10 @@ body {
 
 /* Headings are tight and bold; the serif is only for things to read: proverbs, stories, verse. */
 h1, h2 { font-weight: 700; font-size: var(--t4); line-height: 1.12; letter-spacing: -0.028em; margin: 0 0 0.6rem; }
+/* The loud font is only for the one large title of a screen. Not on sheets with a header, buttons or anything inside an exercise; high contrast keeps the plain font. */
+html:not(.contrast) :is(.page-title, .today-card h1, .stop-in h1, .mid h1) { font-family: var(--loud); font-weight: 800; font-size: var(--t3); line-height: 1.14; letter-spacing: -0.035em; text-wrap: balance; }
+html:not(.contrast) .today-card h1 { font-size: min(1.9rem, 7.4vw); }   /* room for the level chip */
+html:not(.contrast) .today-card h1 small { font-family: var(--sans); }
 p { margin: 0 0 0.8rem; }
 .spacer { flex: 1 1 auto; min-height: 0.9rem; }
 
@@ -129,7 +135,7 @@ button {
 }
 .btn + .btn { margin-top: var(--btn-gap); }
 .btn:disabled { opacity: 1; border-color: var(--hair); color: var(--ink-3); cursor: default; }
-.btn.primary { background: var(--blue) var(--go) border-box; border-color: transparent; color: #fff; font-weight: 600; }
+.btn.primary { background: var(--blue) border-box; border-color: transparent; color: #fff; font-weight: 600; }
 .btn.primary:disabled { background: var(--hair) none; border-color: var(--hair); color: var(--ink-3); }
 .btn:active:not(:disabled) { background: var(--blue-bg); }
 .btn.primary:active:not(:disabled) { background: var(--blue-press) none; }
@@ -394,6 +400,8 @@ button {
 /* ---------- stickers and the mascot ---------- */
 
 .sticker { display: inline-block; flex: none; }
+/* where an emoji stood: as large as the text around it asks */
+.sticker.fit { width: 1.2em; height: 1.2em; }
 .sticker svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .wtile .sticker { width: 3.1rem; height: 3.1rem; margin: -0.1rem 0 0; }
 
@@ -520,6 +528,9 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 
 .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin: 0.4rem 0 0.6rem; }
 .card { aspect-ratio: 5 / 4; background: linear-gradient(180deg, #0A62FF, #4C92FF); border-color: transparent; font-size: min(3rem, 13vw); }
+/* The picture never stretches its card. */
+.cards .card { position: relative; }
+.card .sticker { position: absolute; inset: 0; width: auto; height: 90%; aspect-ratio: 1; margin: auto; }
 .card.up { background: var(--card); border-color: var(--line); opacity: 1; }
 .card.matched { background: var(--good-bg); border-color: var(--good); }
 
@@ -722,7 +733,6 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .lab { width: 100%; }
 .lab svg { display: block; width: 100%; height: 100%; }
 .lab text { font-family: var(--sans); font-size: 24px; font-weight: 700; text-anchor: middle; }
-.lab .em { font-size: 46px; }
 .labels .picked { border-color: var(--blue); background: var(--blue-bg); }
 .labels .cell.hit, .labels .cell.nope { border-width: var(--edge); }
 .labels .cell.missed { border: var(--edge) dashed var(--good); }
@@ -764,6 +774,7 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .walk .cell { position: relative; font-size: min(1.8rem, 7.6vw); font-weight: 700; opacity: 1; color: var(--ink); }
 .walk.sums .cell { border-radius: 50%; }
 .walk.hands .cell { font-size: min(calc(9rem / var(--n)), calc(38vw / var(--n))); line-height: 1; }
+.walk.hands .sticker { width: 1.35em; height: 1.35em; }
 .walk .goal { border: var(--edge) dashed var(--blue); }
 .walk .on { border-color: var(--blue); background: var(--blue-lit); }
 .walk .here { background: var(--blue); }
@@ -779,8 +790,8 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .sofar { margin: 0 0 0.5rem; font-size: var(--t3); font-weight: 600; }
 .sofar b { color: var(--blue-ink); font-size: var(--t4); }
 .handrules { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 24rem; margin: 0 auto 0.6rem; }
-.handrules span { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem; border-left: 3px solid var(--line); font-size: 1.5rem; line-height: 1.1; }
-.handrules span:first-child { border-left: 0; }
+.handrules > span { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.1rem 0.2rem; border-left: 3px solid var(--line); font-size: 1.5rem; line-height: 1.1; }
+.handrules > span:first-child { border-left: 0; }
 .handrules i { display: flex; align-items: center; gap: 0.2rem; font-style: normal; }
 .handrules b { font-size: 1rem; font-weight: 600; white-space: nowrap; }
 .handrules .glyph { width: 1.1rem; height: 1.1rem; }
@@ -892,7 +903,7 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 }
 /* Covered ones stay readable: planning what lies below is the game. */
 .heap .ptile.under { --face: #D8CBB0; --side: #C4B490; border-color: #B7A67F; box-shadow: 0 3px 0 var(--side), 0 6px 0 var(--back); }
-.ptile.under span { opacity: 0.55; }
+.ptile.under > span { opacity: 0.55; }
 .ptile.lit { border-color: var(--blue); box-shadow: 0 3px 0 var(--side), 0 6px 0 var(--back), 0 0 0 4px var(--blue); }
 .ptile.won { border-color: var(--good); background: var(--good-bg); }
 .rack { display: grid; grid-template-columns: repeat(4, 3.6rem); justify-content: center; gap: 0.5rem; width: fit-content; margin: 0.2rem auto 0; padding: 0.45rem 0.55rem 0.7rem; border-radius: var(--r-m); background: var(--round); }
@@ -1024,11 +1035,11 @@ h1 .op svg, .expr .op svg, .sum .op svg, .quote .op svg, .instruction .op svg, .
 .page-title { margin: 0.2rem 0 0.3rem; font-size: 1.9rem; }
 .credit { margin: 0.6rem 0 0; color: var(--ink-2); font-size: 1rem; line-height: 1.3; }
 .chase { display: flex; align-items: flex-end; justify-content: center; gap: 0.7rem; margin: 0.1rem 0 0.5rem; }
-.chase span { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-size: 1rem; font-weight: 600; line-height: 1.2; }
+.chase > span { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; font-size: 1rem; font-weight: 600; line-height: 1.2; }
 .walk.hands.mini { width: 7.4rem; }
 .walk.hands.mini .cell { font-size: 1.3rem; }
 .chase i { font-style: normal; font-size: 1.7rem; line-height: 1.1; }
-.chase svg { flex: none; width: 2.2rem; height: 1.6rem; margin-bottom: 1.5rem; color: var(--ink-2); }
+.chase > svg { flex: none; width: 2.2rem; height: 1.6rem; margin-bottom: 1.5rem; color: var(--ink-2); }
 .asks { margin: 0 0 0.5rem; font-weight: 600; }
 .aside { margin: 1.4rem 4px 0.6rem; color: var(--ink-2); font-size: 1rem; line-height: 1.35; text-align: center; }
 .overkeys.up { position: fixed; z-index: 5; left: 0; right: 0; width: min(100%, 38rem); margin: 0 auto; padding: 0.6rem 1rem; background: var(--page); }
@@ -1134,14 +1145,30 @@ body:has(.sheet:not(.closing) .pal:not([hidden])) .pip { opacity: 0; }
 .mid .sheet-body { padding-top: 1.3rem; align-items: center; }
 .mid h1 { margin: 0; }
 .total { margin: 0.4rem 0 0; font-size: 1.2rem; }
-.task.stop { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; padding: 0; border: 0; background: none; box-shadow: none; }
-.stop-card { --w: min(16rem, 34vh); position: relative; padding-top: calc(var(--w) * 0.71 - 10px); }
-.stop-card > .pal { left: 50%; translate: -50% 0; top: 0; width: var(--w); margin-top: calc(var(--w) * -0.08); }
-.stop-in { position: relative; z-index: 1; padding: 1.6rem 1.2rem 1.5rem; border-radius: 1.7rem; background: var(--card); text-align: center; }
+.stop-in { --at: 0.75s; }
 .stop-in h1 { margin: 0 0 0.7rem; }
 .stop-in p { display: flex; align-items: center; justify-content: center; gap: 0.6rem; margin: 0; font-size: var(--t2); font-weight: 600; }
-.stop-in s { color: var(--ink-2); text-decoration-thickness: 2.5px; }
+.stop-in s { color: var(--ink-2); }
 .stop-in .okmark { margin: 0; }
+.mid .steps { align-self: stretch; margin: 1.2rem 0 0.4rem; }
+/* The big badge over the card: furry.js. The flat one stands in until the pile is grown. */
+.furry { position: relative; z-index: 2; flex: none; width: min(18rem, 36vh); aspect-ratio: 1; margin: 0 auto -1.4rem; }
+.furry > .badge { position: absolute; inset: 11%; width: 78%; height: 78%; }
+.furry-3d { position: absolute; inset: 0; cursor: grab; touch-action: none; outline: 0; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.furry-3d:active { cursor: grabbing; }
+.furry-3d:focus-visible { border-radius: 2rem; box-shadow: 0 0 0 4px var(--blue); }
+.furry-3d .fur-shade { display: none; }   /* it hovers over a blurred screen: nothing for a shadow to fall on */
+/* Done, in front of your eyes: the check mark lands with a small bounce, then a line crosses the name out as if by a pen.
+   One pair for the whole notebook: put .fresh on the parent, only at the moment the thing is done. --at shifts the start.
+   The line is a background: on two lines it goes along the first, then the second. */
+:is(.stop-in, .wanted) s { text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 56% / 100% 2.5px no-repeat; }
+.fresh :is(.okmark, .glyph:first-child) { animation: check-in 0.52s var(--at, 0.4s) ease-in-out backwards; }
+.fresh .okmark .glyph { animation: none; }
+.wanted .fresh { --at: 0.05s; }
+.fresh s { animation: cross-out 0.5s calc(var(--at, 0.4s) + 0.42s) cubic-bezier(0.45, 0, 0.2, 1) backwards; }
+@keyframes check-in { 0% { opacity: 0; transform: scale(0.3); } 48% { opacity: 1; transform: scale(1.18); } 76% { transform: scale(0.95); } 100% { transform: none; } }
+@keyframes cross-out { from { background-size: 0 2.5px; } }
+@media (prefers-reduced-motion: reduce) { .fresh :is(.okmark, .glyph, s) { animation: none; } }
 .fins { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem 0.95rem; margin: 1.2rem 0 1rem; }
 .fins > span { position: relative; width: 3.5rem; }
 .fins .badge { display: block; width: 3.5rem; height: 3.5rem; }
@@ -1170,6 +1197,8 @@ body:has(.sheet:not(.closing) .pal:not([hidden])) .pip { opacity: 0; }
 [aria-checked="true"] .switch::after { transform: translateX(1.2rem); }
 .rows .tall { flex-wrap: wrap; }
 .minis { display: flex; flex-wrap: wrap; gap: 0.35rem; flex-basis: 100%; }
+/* the picture may be taller than the line */
+.topic-tag .sticker { width: 1.5em; height: 1.5em; margin: -0.3em 0.35em -0.3em -0.15em; vertical-align: middle; }
 .topic-tag { padding: 0.28rem 0.75rem; border-radius: 2rem; background: var(--chip); font-size: 1rem; font-weight: 600; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; padding: 0 0.65rem 0.75rem; }
 .three button { display: grid; justify-items: center; align-content: center; gap: 0.35rem; min-height: 4.3rem; padding: 0; border: 0; border-radius: 1rem; background: var(--chip); font-size: 1.05rem; font-weight: 600; }
@@ -1207,7 +1236,8 @@ body:has(.sheet:not(.closing) .pal:not([hidden])) .pip { opacity: 0; }
 .pick .bars { width: 1.6rem; justify-content: center; }
 .topics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-bottom: 0.6rem; }
 .topics button { position: relative; display: grid; justify-items: center; align-content: center; gap: 0.1rem; min-height: 5.6rem; padding: 0.3rem 0; border: 0; border-radius: 1.2rem; background: var(--card); font-size: 1.02rem; font-weight: 600; line-height: 1.2; }
-.topics i { font-style: normal; font-size: 1.65rem; line-height: 1.1; }
+.topics i { font-style: normal; font-size: 2rem; line-height: 1.1; }
+.topics .sticker { margin: -0.1em 0; }
 .topics button:disabled { background: none; box-shadow: inset 0 0 0 2px var(--hair); color: var(--ink-3); cursor: default; }
 .topics button:disabled i { opacity: 0.5; }
 .topics small { color: var(--ink-3); font-size: 0.95rem; font-weight: 400; }
@@ -1236,6 +1266,7 @@ html.dark {
   --blue: #3B82FF; --blue-press: #1F63D8; --blue-ink: #B1CEFF; --blue-bg: #1E3A66;
   --good: #1F9D6B; --good-ink: #A5EFCF; --good-bg: #143F33; --bad: #E5486D; --bad-ink: #FFC2CF; --bad-bg: #4B1D2C; --violet: #B08CFF;
   --blue-lit: #2A4A7D; --blue-soft: #4E79BD; --pip: #56698A; --pip-done: #6E9BE6; --round: #334665; --under: #17233A; --thin: #61728D;
+  --plush-off: #3A4B67; --plush-off-ink: #DCE4F0; --lip: #182641; --key-rim: #566B90; --key: linear-gradient(180deg, #3A4F74, #324667); --key-fall: rgba(0, 0, 0, 0.5);
   --good-lit: #17493A; --bad-lit: #541F30; --info-lit: #21406F;
   --chip: #334665; --bubble: #FFE8C0; --glass: rgba(29, 43, 66, 0.8); --rim: rgba(255, 255, 255, 0.14);
   --sky-top: #12305E; --me-top: #17386B; --skies: linear-gradient(180deg, #12305E 0, #152848 48%, #0E1929 100%);
@@ -1253,12 +1284,12 @@ html.dark {
 
 html.contrast {
   --page: #FFFFFF; --fill: #FFFFFF; --hair: #7C879A; --line: #0B1A30; --ink: #000000; --ink-2: #000000; --ink-3: #28344A;
-  --blue: #003CA8; --blue-ink: #002C80; --go: none; --chip: #FFFFFF; --glass: #FFFFFF; --rim: #0B1A30; --thin: #0B1A30; --pip: #7C879A;
+  --blue: #003CA8; --blue-ink: #002C80; --plush: #003CA8; --chip: #FFFFFF; --glass: #FFFFFF; --rim: #0B1A30; --thin: #0B1A30; --pip: #7C879A;
   --sky-top: #FFFFFF; --me-top: #FFFFFF; --skies: linear-gradient(#FFFFFF, #FFFFFF);
 }
 html.contrast.dark {
   --page: #000000; --card: #000000; --fill: #000000; --hair: #7F90AC; --line: #FFFFFF; --ink: #FFFFFF; --ink-2: #FFFFFF; --ink-3: #D5DDEA;
-  --blue: #2F74F0; --blue-ink: #CFE1FF; --chip: #000000; --glass: #000000; --rim: #FFFFFF; --thin: #FFFFFF;
+  --blue: #2F74F0; --blue-ink: #CFE1FF; --plush: #2F74F0; --chip: #000000; --glass: #000000; --rim: #FFFFFF; --thin: #FFFFFF;
   --sky-top: #000000; --me-top: #000000; --skies: linear-gradient(#000000, #000000);
 }
 .contrast :is(.today-card, .line, .rows, .res, .calendar, .task, .sample, .diff, .pen, .topic-tag, .month button):not([aria-pressed="true"]), .contrast :is(.three, .topics) button:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 2px var(--line); }
@@ -1289,3 +1320,67 @@ html.contrast.dark {
 .people.crowd .person b { font-size: var(--t2); }
 .lifes.seven .life { padding-inline: 0; }
 .lab.two text { font-size: 22px; }
+
+/* ---------- raised keys and the plush main button (DH-112, 2026-12-29) ----------
+   Raised means "press me". A place for an answer stays flat, so the two are never mixed up.
+   High contrast keeps the flat outlined buttons above: there an outline matters more than thickness. */
+
+/* ---------- keys: everything a person picks or types with ---------- */
+html:not(.contrast) :is(.btn, .tile):where(:not(.primary, .right, .wrong, .gone, .used, .on, .set, .missed, :disabled)) {
+  border: 2px solid var(--key-rim);
+  background: var(--key) border-box;
+  box-shadow: 0 var(--up) 0 var(--lip), 0 14px 16px -8px var(--key-fall);
+  transition: transform 0.09s ease-out, box-shadow 0.09s ease-out;
+}
+html:not(.contrast) :is(.btn, .tile):where(:not(.primary, .right, .wrong, .gone, .used, .on, .set, .missed)):active:not(:disabled) { transform: translateY(5px); box-shadow: 0 1px 0 var(--lip); }
+html:not(.contrast) :is(.choices, .pad, .numpad) .btn, html:not(.contrast) .btn.yesno { border-radius: var(--r-l); }
+html:not(.contrast) :is(.choices.row, .choices.faces) .btn { border-radius: var(--r-m); }
+
+/* room for the lip */
+html:not(.contrast) :is(.numpad, .pad, .choices, .tiles, .bank, .brushes) { row-gap: 0.9rem; padding-bottom: var(--up); }
+html:not(.contrast) .choices:not(.row, .two, .faces) .btn + .btn, html:not(.contrast) .orders .btn + .btn { margin-top: calc(var(--btn-gap) + var(--up)); }
+html:not(.contrast) .bank .btn { min-width: 3.1rem; }   /* «не», «и»: a short word is still a full target */
+html:not(.contrast) .row { row-gap: 1rem; }
+html:not(.contrast) .dock { padding-bottom: 11px; }   /* fur and lips hang below the box */
+
+html:not(.contrast) .numpad:not(.short) { gap: 0.9rem 0.6rem; }
+html:not(.contrast) .numpad:not(.short) .btn { min-height: 4rem; font-size: 2rem; }
+html:not(.contrast) .numpad:not(.short) .btn:last-child { grid-column: span 2; }
+html:not(.contrast) .numpad:not(.short) .btn.erase { font-size: var(--t1); }
+@media (max-height: 800px) {
+  /* six in a row, as before: a picture or a story above needs the height */
+  html:not(.contrast) .numpad:not(.short) { gap: 0.8rem 0.4rem; }
+  html:not(.contrast) .numpad:not(.short) .btn { min-height: 3.3rem; font-size: 1.75rem; }
+  html:not(.contrast) .numpad:not(.short) .btn:last-child { grid-column: auto; }
+}
+@media (min-height: 650px) and (max-height: 800px) {
+  /* only a sum above: there is room for large keys */
+  html:not(.contrast) .task:has(> .counter + .sum + .answerbox):not(:has(> .clue)) .numpad { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem 0.6rem; }
+  html:not(.contrast) .task:has(> .counter + .sum + .answerbox):not(:has(> .clue)) .numpad .btn { min-height: min(4rem, 7.6vh); }
+  html:not(.contrast) .task:has(> .counter + .sum + .answerbox):not(:has(> .clue)) .numpad .btn.erase { grid-column: auto; order: 0; }
+  html:not(.contrast) .task:has(> .counter + .sum + .answerbox):not(:has(> .clue)) .numpad .btn:last-child { grid-column: span 2; }
+}
+
+/* ---------- the main button: plush of the same make as Pip, sewn with thread ----------
+   One picture: cap, a tile that repeats, cap (docs/design/variants/plush-button.html). The sizes below are
+   the picture's own pixels times ten: they never fit, so the browser scales all four sides down together. */
+html:not(.contrast) .btn.primary {
+  position: relative; isolation: isolate;
+  border-color: transparent;
+  background: var(--plush) padding-box;
+  box-shadow: 0 12px 14px -7px rgba(0, 34, 110, 0.5);
+  text-shadow: 0 1px 2px rgba(0, 20, 90, 0.75);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+html:not(.contrast) .btn.primary::before {
+  content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--edge) - 7px); pointer-events: none;
+  border: 0 solid transparent;
+  border-image: url("look/plush-blue.webp") 222 144 6 144 fill / 2220px 1440px 60px 1440px / 0 round;
+}
+html:not(.contrast) .btn.primary:active:not(:disabled) { transform: translateY(4px); background: var(--plush) padding-box; box-shadow: 0 4px 7px -4px rgba(0, 34, 110, 0.6); }
+html:not(.contrast) .btn.primary:disabled { border-color: transparent; background: var(--plush-off) padding-box; box-shadow: none; color: var(--plush-off-ink); text-shadow: none; }
+html:not(.contrast) .btn.primary:disabled::before { border-image-source: url("look/plush-off.webp"); }
+html.dark:not(.contrast) .btn.primary:disabled { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+html.dark:not(.contrast) .btn.primary:disabled::before { filter: brightness(0.42); }
+
+@media (prefers-reduced-motion: reduce) { html:not(.contrast) :is(.btn, .tile):active { transform: none !important; } }

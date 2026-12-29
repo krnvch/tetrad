@@ -5,7 +5,7 @@
 /* ---------- what changed ---------- */
 
 const THINGS = LISTS.flatMap((l) => l.groups.flatMap((g) => g.items)).filter((w, i, all) => all.findIndex((x) => x.t === w.t) === i);
-const thing = (w) => objectSticker(w.t) || el('span', { class: 'pic', 'aria-hidden': 'true' }, w.pic);
+const thing = (w) => pictureOf(w.pic);
 
 register({
   id: 'changed', domain: 'Память', title: 'Что изменилось', isNew: true,

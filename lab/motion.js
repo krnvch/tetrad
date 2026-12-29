@@ -308,7 +308,7 @@ const Motion = (() => {
   }
 
   function lessonDone(card) {
-    card.querySelectorAll('.fins > span').forEach((n, i) => pop(n, 520 + i * 70, 0.7));
+    card.querySelectorAll('.fins > span').forEach((n, i) => { pop(n, 520 + i * 70, 0.7); n.style.setProperty('--at', 0.9 + i * 0.07 + 's'); n.classList.add('fresh'); });
   }
 
   /* ---------- teaching: one step at a time, slowly ---------- */

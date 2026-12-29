@@ -106,7 +106,7 @@ register({
         show(
           ctx.head(state.level === 3 && n % 2 ? 'С чем денег останется больше?' : 'С чем денег станет больше?', done ? null : { hint: clue ? null : hint, solve: () => { solved = true; draw(); pour(best); } }),
           counter(n, total, 'Выбор'),
-          el('div', { class: 'purse', 'aria-live': 'polite' }, el('i', { 'aria-hidden': 'true' }, '👛'), el('span', {}, 'В кошельке'), el('b', {}, '$' + now)),
+          el('div', { class: 'purse', 'aria-live': 'polite' }, el('i', { 'aria-hidden': 'true' }, pictureOf('👛')), el('span', {}, 'В кошельке'), el('b', {}, '$' + now)),
           el('div', { class: 'offers' }, offers.map((o, i) => el('button', {
             class: 'btn offer' + (done && i === best ? ' right' : '') + (done && i === chosen && !ok ? ' wrong' : ''),
             disabled: done, 'aria-label': offerText(o) + (done ? '. ' + worth(i) : ''), onclick: () => choose(i),

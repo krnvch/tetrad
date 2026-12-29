@@ -54,7 +54,7 @@ register({
   run(ctx) {
     const theme = fresh('search', SEARCH.map((s) => s.name)), { side, grid, found, down, slant } = makeSearch(theme);
     const got = new Set();
-    let first = null, msg = null, lit = null, solved = false;
+    let first = null, msg = null, lit = null, solved = false, justFound = null;   // justFound: the word found by this very move
     draw();
 
     function hint() {
@@ -80,9 +80,10 @@ register({
       lit = null; msg = null;
       if (i === -1) msg = note('Такого слова в списке нет.');
       else if (got.has(i)) msg = note('Это слово уже найдено.');
-      else got.add(i);
+      else { got.add(i); justFound = i; }
       first = null;
       draw();
+      justFound = null;
       if (i !== -1 && got.has(i)) { const o = app.querySelector('.ovals [data-w="' + i + '"]'); if (o) Motion.appear(o, 0, 0, 0); }
     }
     // One line around the whole word, as with a pencil.
@@ -133,7 +134,7 @@ register({
       if (!done) drag(field, ovals);
       show(
         ctx.head('Найдите слова. Тема: ' + theme + '.', done ? null : { hint, solve: () => { found.forEach((_, i) => got.add(i)); solved = true; msg = null; draw(); } }),
-        el('ul', { class: 'wanted' }, found.map(({ w }, i) => el('li', { class: got.has(i) ? 'got' : null }, got.has(i) ? [glyph('check'), el('s', {}, w.toLowerCase())] : w.toLowerCase()))),
+        el('ul', { class: 'wanted' }, found.map(({ w }, i) => el('li', { class: got.has(i) ? (i === justFound ? 'got fresh' : 'got') : null }, got.has(i) ? [glyph('check'), el('s', {}, w.toLowerCase())] : w.toLowerCase()))),
         field,
         done ? (solved ? solution('Все слова отмечены.') : feedback(true, 'Все слова найдены.'))
           : msg || el('p', { class: 'hint' }, first === null ? 'Проведите по слову или нажмите на первую букву.' : 'Теперь нажмите на последнюю букву.'),

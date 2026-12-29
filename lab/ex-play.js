@@ -5,9 +5,9 @@
 
 /* ---------- mahjong with a tray ---------- */
 
-const TILES = ['🌷', '🌻', '🌹', '🍀', '🍎', '🍓', '🐝', '🦋', '🐞', '🍄', '🍋', '🐟', '🌙', '🍇', '🔔', '🔑', '☂️', '🚗', '🏠', '⭐'];
+const TILES = ['🌷', '🌻', '🌹', '🍀', '🍎', '🍓', '🐝', '🦋', '🐞', '🍄', '🍋', '🐟', '🌙', '🍇', '🔔', '🔑', '☂️', '🚗', '🏠', '⭐', 'мак', 'василёк', 'снегирь', 'жёлудь', 'пуговица', 'чайник', 'скворечник', 'швейная машинка'];
 // Step 4: only flowers and fruit, so the pictures look alike.
-const TWIN_TILES = ['🌷', '🌹', '🌺', '🌸', '🌼', '🌻', '🍎', '🍐', '🍊', '🍋', '🍑', '🍒', '🍓', '🍇', '🍉', '🥝'];
+const TWIN_TILES = ['🌷', '🌹', '🌺', '🌸', '🌼', '🌻', '🍎', '🍐', '🍊', '🍋', '🍑', '🍒', '🍓', '🍇', '🍉', '🥝', 'мак', 'василёк', 'ирис', 'ромашка', 'слива', 'малина'];
 const TRAY = 4;
 // Slots are [column, row, layer]. Halves let a tile show from under the ones above it.
 function layerSlots(cols, rows, x, y, z) { return Array.from({ length: cols * rows }, (_, k) => [x + k % cols, y + Math.floor(k / cols), z]); }
@@ -84,7 +84,7 @@ register({
     let board = deal(slots.map((_, k) => k), pics.concat(pics.slice(0, half - pics.length)));
     let tray = [], msg = null, lit = -1, stuck = false, last = 0, gone = null, timer = 0;
 
-    const face = (s) => el('span', {}, s);
+    const face = (s) => el('span', {}, pictureOf(s));
     const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function fly(node, from) {
       if (!node || !from || still()) return;

@@ -365,19 +365,13 @@ function paintBar() {
 // The end of an exercise: a stop of its own, so that the next rule does not fall out of nowhere (note 75).
 // What was done, not how well. It waits for the button.
 function exerciseDone(ex, inLesson, go) {
-  setLevel('page');
-  const card = el('div', { class: 'stop-card' }, pal(inLesson && state.step % 2 ? 'happy' : 'shine'),
-    el('div', { class: 'stop-in' }, el('h1', {}, 'Упражнение сделано'), el('p', {}, el('s', {}, ex.title), okMark())));
-  show(
-    el('header', { class: 'zone-top' },
-      el('div', { class: 'topbar' }, backLink('Выйти', () => openTab(inLesson ? 'today' : 'catalog'))),
-      inLesson ? lessonBar(state.step, true) : whereLine(ex, null)),
-    card,
-    el('div', { class: 'spacer' }),
-    el('button', { class: 'btn primary', onclick: go }, inLesson ? 'Следующее упражнение' : 'Вернуться в каталог'),
-  );
-  app.querySelector('.task').classList.add('stop');
-  Motion.rise(card.firstChild, 160);
+  openSheet({
+    title: 'Упражнение сделано', cls: 'mid', top: Furry.place(ex.domain, 2), done: go,
+    body: [el('div', { class: 'stop-in' }, el('h1', {}, 'Упражнение сделано'), el('p', { class: 'fresh' }, okMark(), el('span', {}, el('s', {}, ex.title)))),
+      inLesson ? lessonBar(state.step, true) : null].filter(Boolean),
+    main: inLesson ? 'Следующее упражнение' : 'Вернуться в каталог',
+    links: inLesson ? [{ label: 'Выйти', fn: () => openTab('today') }] : null,
+  });
 }
 
 // Whose work it is: one quiet line, after the answer or under the text, never before it (note 80).
@@ -472,7 +466,8 @@ function closeSheet() {
 // ex gives the badge, the rule and the sample; body replaces them.
 // main may be missing: a list of choices closes by itself. cls: 'mid' puts the card in the middle.
 // close is given to body when it is a function. mood: Pip looks out from behind the card. cross: a way out in the corner of a 'mid' card.
-function openSheet({ title, ex, isNew, body, main, links, done, delay, cls, mood, cross }) {
+// top: a thing that hovers over the card, instead of Pip.
+function openSheet({ title, ex, isNew, body, main, links, done, delay, cls, mood, cross, top }) {
   closeSheet();
   // The second tap of a double tap must not close a rule nobody has read yet. A key press has no detail.
   const born = performance.now(), early = (e) => e && e.detail && performance.now() - born < 300 + (delay || 0);
@@ -488,7 +483,7 @@ function openSheet({ title, ex, isNew, body, main, links, done, delay, cls, mood
     main ? el('div', { class: 'sheet-foot' },
       el('button', { class: 'btn primary', onclick: close }, main),
       more.length ? el('div', { class: 'ways' }, more.map((l) => el('button', { class: 'link', onclick: () => { if (over) return; over = true; closeSheet(); l.fn(); } }, l.label))) : null) : null);
-  const sheet = el('div', { class: 'sheet' + (cls ? ' ' + cls : ''), onclick: (e) => { if (e.target === sheet) close(e); } }, el('div', { class: 'stack' + (cls ? ' ' + cls : '') }, mood ? pal(mood) : null, card));
+  const sheet = el('div', { class: 'sheet' + (cls ? ' ' + cls : ''), onclick: (e) => { if (e.target === sheet) close(e); } }, el('div', { class: 'stack' + (cls ? ' ' + cls : '') }, mood ? pal(mood) : top || null, card));
   sheet.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
   document.body.append(sheet);
   app.inert = true;
@@ -558,6 +553,7 @@ function run(id, step, ask, listed) {
   };
   setLevel('page');
   app.classList.remove('covered');
+  setTimeout(() => Furry.ready(ex.domain), 1500);   // for the window at the end, while the person reads
   ex.run(ctx);
   if (!ask) return;
   // What has to be memorized stays hidden until the dialog is closed.

@@ -332,7 +332,7 @@ function me() {
       el('button', { class: 'pen', onclick: nameScreen }, state.name ? 'Изменить' : 'Ваше имя')),
     el('div', { class: 'rows' },
       el('button', { class: 'tall', onclick: topicsScreen }, setIcon('topics'), el('span', {}, 'Темы уроков'), el('em', {}, t.length ? 'Изменить' : 'Выбрать'), icon('M9 5L16 12L9 19', 'go'),
-        el('span', { class: 'minis' }, t.length ? t.slice(0, 5).map((x) => el('span', { class: 'topic-tag' }, TOPICS[x] + ' ' + x)).concat(t.length > 5 ? el('span', { class: 'topic-tag' }, 'ещё ' + (t.length - 5)) : []) : el('span', { class: 'topic-tag' }, 'Всего понемногу'))),
+        el('span', { class: 'minis' }, t.length ? t.slice(0, 5).map((x) => el('span', { class: 'topic-tag' }, pictureOf(TOPICS[x]), x)).concat(t.length > 5 ? el('span', { class: 'topic-tag' }, 'ещё ' + (t.length - 5)) : []) : el('span', { class: 'topic-tag' }, 'Всего понемногу'))),
       autoSwitch(redraw),
       state.auto ? null : el('div', { class: 'three' }, LEVELS.map(([n, name]) => el('button', { 'aria-pressed': String(state.manual === n), onclick: () => { setManual(n); redraw(); } }, bars(n), name))),
       toggle('samples', 'Показывать образцы', 'samples', state.samples ? 'Правило и образец перед новым упражнением' : 'Они всегда есть в «Помощи»')),
@@ -446,14 +446,14 @@ function langScreen() {
 
 // Nothing is saved until the button: a person who left halfway keeps the old choice.
 const TOPICS_MIN = 4;
-let picks = null;
+let picks = null, picked = null;   // picked: the topic just tapped, its check mark bounces once
 function topicsScreen() {
   if (screenKey !== 'topics') picks = state.topics.filter((t) => TOPICS_READY.has(t));
   const n = picks.length, list = Object.keys(TOPICS).sort((a, b) => TOPICS_READY.has(b) - TOPICS_READY.has(a));
   stage('topics', [backRow(), el('h1', { class: 'page-title' }, 'Выберите темы для уроков'), el('p', { class: 'lead' }, 'О них будут слова и истории в уроках. Выберите хотя бы четыре темы, можно и все.'),
     el('div', { class: 'topics' }, list.map((t) => el('button', {
-      disabled: !TOPICS_READY.has(t), 'aria-pressed': String(picks.includes(t)), onclick: () => { picks = picks.includes(t) ? picks.filter((x) => x !== t) : picks.concat(t); topicsScreen(); },
-    }, el('i', { 'aria-hidden': 'true' }, TOPICS[t]), t, TOPICS_READY.has(t) ? null : el('small', {}, 'скоро'), picks.includes(t) ? okMark() : null))),
+      disabled: !TOPICS_READY.has(t), 'aria-pressed': String(picks.includes(t)), class: t === picked ? 'fresh' : null, style: t === picked ? '--at:0s' : null, onclick: () => { picks = picks.includes(t) ? picks.filter((x) => x !== t) : picks.concat(t); picked = t; topicsScreen(); picked = null; },
+    }, el('i', { 'aria-hidden': 'true' }, pictureOf(TOPICS[t])), t, TOPICS_READY.has(t) ? null : el('small', {}, 'скоро'), picks.includes(t) ? okMark() : null))),
     el('div', { class: 'grow' }),
     el('div', { class: 'dock' }, el('button', { class: 'btn primary', disabled: n > 0 && n < TOPICS_MIN, onclick: () => { state.topics = picks; save(); openTab('me'); } }, !n ? 'Всё понемногу' : n < TOPICS_MIN ? 'Выберите ещё ' + (TOPICS_MIN - n) : 'Сохранить'))], true);
 }

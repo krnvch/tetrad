@@ -50,6 +50,33 @@ const LISTS = [
     ],
     decoys: ['грузовик', 'вертолёт', 'мотоцикл', 'катер', 'самокат', 'фургон', 'ракета', 'троллейбус', 'трактор', 'дирижабль'],
   },
+  {
+    name: 'на даче',
+    groups: [
+      { name: 'Инструмент', items: [{ t: 'лейка', pic: 'лейка' }, { t: 'грабли', pic: 'грабли' }, { t: 'тачка', pic: 'тачка' }] },
+      { name: 'Ягоды', items: [{ t: 'малина', pic: 'малина' }, { t: 'смородина', pic: 'смородина' }, { t: 'крыжовник', pic: 'крыжовник' }] },
+      { name: 'Овощи', items: [{ t: 'свёкла', pic: 'свёкла' }, { t: 'капуста', pic: 'капуста' }, { t: 'тыква', pic: 'тыква' }] },
+    ],
+    decoys: ['лопата', 'ведро', 'шланг', 'редис', 'кабачок', 'слива', 'картофель', 'клубника', 'секатор', 'теплица'],
+  },
+  {
+    name: 'прогулка в лесу',
+    groups: [
+      { name: 'Птицы', items: [{ t: 'дятел', pic: 'дятел' }, { t: 'снегирь', pic: 'снегирь' }, { t: 'синица', pic: 'синица' }] },
+      { name: 'Под деревьями', items: [{ t: 'шишка', pic: 'шишка' }, { t: 'жёлудь', pic: 'жёлудь' }, { t: 'гриб', pic: '🍄' }] },
+      { name: 'На поляне', items: [{ t: 'ландыш', pic: 'ландыш' }, { t: 'василёк', pic: 'василёк' }, { t: 'стрекоза', pic: 'стрекоза' }] },
+    ],
+    decoys: ['сова', 'пень', 'мох', 'бабочка', 'муравей', 'папоротник', 'кукушка', 'орех', 'колокольчик', 'ручей'],
+  },
+  {
+    name: 'дом',
+    groups: [
+      { name: 'На кухне', items: [{ t: 'чайник', pic: 'чайник' }, { t: 'кастрюля', pic: 'кастрюля' }, { t: 'скалка', pic: 'скалка' }] },
+      { name: 'В комнате', items: [{ t: 'кресло', pic: 'кресло' }, { t: 'лампа', pic: 'лампа' }, { t: 'тапочки', pic: 'тапочки' }] },
+      { name: 'Шить и гладить', items: [{ t: 'нитки', pic: '🧵' }, { t: 'пуговица', pic: 'пуговица' }, { t: 'утюг', pic: 'утюг' }] },
+    ],
+    decoys: ['сковорода', 'диван', 'иголка', 'подушка', 'ковёр', 'тарелка', 'зеркало', 'напёрсток', 'халат', 'полка'],
+  },
 ];
 
 // A list is written once for all levels: nine words, shown as five, seven or nine.
@@ -64,7 +91,7 @@ function nextList() { return Number(fresh('list', LISTS.map((_, i) => String(i))
 
 function wordTiles(items) {
   return el('div', { class: 'wtiles' }, items.map((w) => el('div', { class: 'wtile' },
-    objectSticker(w.t) || el('span', { class: 'pic', 'aria-hidden': 'true' }, w.pic), el('span', {}, w.t))));
+    pictureOf(w.pic), el('span', {}, w.t))));
 }
 
 // The way to memorize stands above the words: below them nobody noticed it.
@@ -256,7 +283,7 @@ register({
 });
 
 // Memory matrix: remember which cells were filled. Later fields ask where each symbol was.
-const MARKS = ['🌻', '🦋', '🍄'];
+const MARKS = ['🌻', '🦋', '🍄'], MARK_NAMES = ['подсолнух', 'бабочка', 'гриб'];
 const listed = (parts) => parts.slice(0, -1).join(', ') + ' и ' + parts[parts.length - 1];
 
 register({
@@ -299,7 +326,7 @@ register({
         draw();
       }
 
-      function face(kind) { return withMarks ? MARKS[kind] : ''; }
+      function face(kind) { return withMarks ? pictureOf(MARKS[kind]) : ''; }
 
       function draw() {
         const cells = Array.from({ length: CELLS }, (_, k) => {
@@ -318,21 +345,21 @@ register({
           return el('div', { class: 'mcell missed' + (withMarks ? ' sym' : '') }, withMarks ? face(t) : '•');
         });
         const lookText = withMarks
-          ? 'Запомните, где ' + listed(MARKS.slice(0, kinds)) + '.'
+          ? 'Запомните, где ' + listed(MARK_NAMES.slice(0, kinds)) + '.'
           : 'Запомните закрашенные клетки.';
         const markText = withMarks ? 'Верните значки на места.' : 'Отметьте клетки, которые были закрашены.';
         const markHint = kinds > 2 ? 'Выберите значок внизу, потом нажмите на клетку. Поставлено: ' + marked.size + ' из ' + count + '.' : withMarks
-          ? 'Нажмите на клетку: появится ' + MARKS[0] + '. Ещё раз: ' + MARKS[1] + '. Ещё раз: пусто. Поставлено: ' + marked.size + ' из ' + count + '.'
+          ? 'Нажмите на клетку: появится ' + MARK_NAMES[0] + '. Ещё раз: ' + MARK_NAMES[1] + '. Ещё раз: пусто. Поставлено: ' + marked.size + ' из ' + count + '.'
           : 'Нажимайте на клетки. Отмечено: ' + marked.size + ' из ' + count + '. Нажмите ещё раз, чтобы снять отметку.';
         const lookHint = withMarks
-          ? r.marks.map((m, i) => MARKS[i] + ' — ' + m).join(', ') + '. Не спешите.'
+          ? capital(r.marks.map((m, i) => MARK_NAMES[i] + ' — ' + m).join(', ')) + '. Не спешите.'
           : 'Закрашено клеток: ' + count + '. Не спешите.';
         const wrong = () => [...marked.keys()].filter((k) => marked.get(k) !== truth.get(k));
         show(
           ctx.head(phase === 'look' ? lookText : markText),
           counter(n, rounds.length, 'Поле'),
           el('div', { class: 'matrix' + (kinds > 2 ? ' small' : '') }, cells),
-          phase === 'mark' && kinds > 2 ? el('div', { class: 'brushes' }, r.marks.map((_, i) => el('button', { class: 'btn' + (brush === i ? ' on' : ''), 'aria-pressed': String(brush === i), onclick: () => { brush = i; draw(); } }, MARKS[i]))) : null,
+          phase === 'mark' && kinds > 2 ? el('div', { class: 'brushes' }, r.marks.map((_, i) => el('button', { class: 'btn' + (brush === i ? ' on' : ''), 'aria-label': MARK_NAMES[i], 'aria-pressed': String(brush === i), onclick: () => { brush = i; draw(); } }, pictureOf(MARKS[i])))) : null,
           phase === 'look' ? el('p', { class: 'hint' }, lookHint) : null,
           phase === 'mark' ? el('p', { class: 'hint' }, markHint) : null,
           phase === 'miss' ? feedback(false, MISS) : phase === 'done' ? (ok ? feedback(true, 'Верно.') : solution(withMarks ? 'Красным показано, как было.' : 'Точкой отмечено то, что пропущено.')) : null,
@@ -356,14 +383,17 @@ const PIC_MIXED = ['🌷', '🍎', '🐟', '🚗', '🏠', '☂️', '🔑', '�
 const PIC_SETS = [
   ['🌷', '🌻', '🌹', '🌺', '🌸', '🌼', '💐', '🏵️', '🍀', '🌾'],
   ['🍎', '🍐', '🍊', '🍋', '🍑', '🍒', '🍓', '🍇', '🍉', '🥝'],
-  ['🌲', '🌳', '🌴', '🌵', '🍀', '🍁', '🍂', '🌿', '🌱', '🍃'],
+  ['🌲', '🌳', '🌴', '🌵', '🍀', '🍁', '🍂', '🌿', '🌱', '🍃', 'берёза', 'рябина', 'шишка', 'жёлудь'],
+  ['ландыш', 'василёк', 'мак', 'ирис', 'нарцисс', 'одуванчик', 'колокольчик', 'ромашка', 'анютины глазки', 'сирень'],
+  ['снегирь', 'синица', 'дятел', 'ласточка', 'аист', '🐦', '🦢', '🦉', '🦆', '🐔'],
+  ['лабрадор', 'такса', 'далматин', '🐕', '🦊', '🐺', '🐈', '🐻', '🐑', '🐐'],
 ];
 
 register({
   id: 'pairs', domain: 'Память', title: 'Найдите пары',
   intro: 'Карточки лежат рубашкой вверх. Открывайте по две и ищите одинаковые.',
   run(ctx) {
-    const cards = shuffle(byLevel(PIC_MIXED, sample(pick(PIC_SETS), 8), pick(PIC_SETS), sample(uniq(PIC_SETS[0].concat(PIC_SETS[2])), 12)).flatMap((p) => [p, p]));
+    const cards = shuffle(byLevel(PIC_MIXED, sample(pick(PIC_SETS), 8), sample(pick(PIC_SETS), 10), sample(uniq(PIC_SETS[0].concat(PIC_SETS[pick([2, 3])])), 12)).flatMap((p) => [p, p]));
     const open = new Set();   // matched
     let turned = [];          // currently face up, not matched
     let last = null, misses = 0;
@@ -380,7 +410,7 @@ register({
             'aria-label': up ? 'Карточка открыта' : 'Карточка ' + (k + 1),
             disabled: up,
             onclick: () => flip(k),
-          }, up ? p : '');
+          }, up ? pictureOf(p) : '');
         })),
         complete
           ? feedback(true, 'Все пары найдены.')
